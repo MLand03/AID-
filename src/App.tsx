@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { BottomNav, type Tab } from './components/BottomNav'
 import { fetchRegions, fetchStalls } from './lib/api'
 import { loadSession, saveSession } from './lib/session'
@@ -6,9 +6,13 @@ import { ExploreScreen } from './screens/ExploreScreen'
 import { LoginScreen } from './screens/LoginScreen'
 import { MapScreen } from './screens/MapScreen'
 import { PlaceholderScreen } from './screens/PlaceholderScreen'
+import { SplashScreen } from './screens/SplashScreen'
 import type { PriceUnit, Region, RegionSummary, Session, Stall } from './types'
 
 export default function App() {
+  // 앱을 켤 때마다 로딩 영상을 한 번 보여 줘요. 그동안 뒤에서 화면과 데이터를 준비해요.
+  const [splash, setSplash] = useState(true)
+  const hideSplash = useCallback(() => setSplash(false), [])
   const [session, setSession] = useState<Session | null>(loadSession)
   const [tab, setTab] = useState<Tab>('explore')
   const [unit, setUnit] = useState<PriceUnit>('week')
@@ -39,6 +43,7 @@ export default function App() {
 
   return (
     <div className="mx-auto flex h-full max-w-[480px] flex-col bg-white">
+      {splash && <SplashScreen onDone={hideSplash} />}
       {!session ? (
         <LoginScreen onLogin={login} />
       ) : (
