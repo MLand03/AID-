@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { BookingSheet } from './components/BookingSheet'
+import { NewPasswordSheet } from './components/NewPasswordSheet'
 import { BottomNav, type Tab } from './components/BottomNav'
 import {
   currentSession,
@@ -17,7 +18,7 @@ import {
   updateProfile,
 } from './lib/db'
 import { loadRole, loadSession, saveRole, saveSession } from './lib/session'
-import { isSupabaseReady } from './lib/supabase'
+import { isSupabaseReady, openedFromRecoveryLink } from './lib/supabase'
 import { useNotice } from './lib/useNotice'
 import { BookingScreen } from './screens/BookingScreen'
 import { ExploreScreen } from './screens/ExploreScreen'
@@ -63,6 +64,7 @@ export default function App() {
   const [requests, setRequests] = useState<RentalRequest[]>([])
   const [profile, setProfile] = useState<ProfileStats | null>(null)
   const [opened, setOpened] = useState<Stall | null>(null) // 예약 요청 시트를 연 좌판
+  const [recovering, setRecovering] = useState(openedFromRecoveryLink) // 비밀번호 재설정 링크로 들어옴
 
   const userId = session?.type === 'member' ? session.userId : null
 
@@ -105,7 +107,8 @@ export default function App() {
       setSession(s ?? loadSession())
       setAuthChecked(true)
     })
-    return onAuthChange((s) => {
+    return onAuthChange((s, recovery) => {
+      if (recovery) setRecovering(true)
       if (s) setSession(s)
       else setSession((prev) => (prev?.type === 'member' ? null : prev))
     })
@@ -118,6 +121,24 @@ export default function App() {
   useEffect(() => {
     loadMine()
   }, [loadMine])
+
+  // 다른 앱을 보다가 돌아오면 새 요청·수락 결과를 다시 불러와요
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      loadPublic()
+      loadMine()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [loadPublic, loadMine])
+
+  // 탭을 옮길 때마다 그 탭에 필요한 데이터를 새로 불러와요
+  function changeTab(t: Tab) {
+    setTab(t)
+    if (t === 'explore' || t === 'map') loadPublic()
+    else loadMine()
+  }
 
   function enterAsGuest(s: Session) {
     saveSession(s)
@@ -219,7 +240,7 @@ export default function App() {
               onProfileChanged={loadMine}
             />
           )}
-          <BottomNav tab={tab} onChange={setTab} />
+          <BottomNav tab={tab} onChange={changeTab} />
           {opened && (
             <BookingSheet
               stall={opened}
@@ -230,6 +251,15 @@ export default function App() {
                 setOpened(null)
                 showNotice('예약 요청을 보냈어요. 예약 탭에서 확인할 수 있어요')
                 loadMine()
+              }}
+            />
+          )}
+          {recovering && session.type === 'member' && (
+            <NewPasswordSheet
+              onClose={() => setRecovering(false)}
+              onDone={() => {
+                setRecovering(false)
+                showNotice('새 비밀번호로 바꿨어요')
               }}
             />
           )}

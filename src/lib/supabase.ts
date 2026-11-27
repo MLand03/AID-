@@ -8,6 +8,10 @@ import { createClient } from '@supabase/supabase-js'
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
+// 비밀번호 재설정 메일의 링크로 들어왔는지는 Supabase 가 주소를 읽어 지우기 전에 먼저 기억해 둬요
+export const openedFromRecoveryLink =
+  typeof window !== 'undefined' && /type=recovery/.test(window.location.hash + window.location.search)
+
 export const supabase = url && key ? createClient(url, key) : null
 
 export const isSupabaseReady = supabase !== null

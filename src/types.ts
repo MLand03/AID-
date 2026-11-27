@@ -96,6 +96,7 @@ export interface MyStall {
   priceWeek: number
   priceDay: number
   vacation: { on: boolean; start: string; end: string }
+  minDays: number // 최소 대여 일수
   prepDone: number[] // 휴가 전 준비에서 끝낸 항목 번호
 }
 
