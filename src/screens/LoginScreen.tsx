@@ -120,7 +120,7 @@ export function LoginScreen({
               />
             </Field>
             <label className="mt-1 flex items-start gap-2.5 text-[13px] leading-relaxed text-body">
-              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1 size-4 accent-[#c2410c]" />
+              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1 size-4 accent-[#2d5b8a]" />
               <span>
                 <b>[필수] 개인정보 수집·이용 동의</b>
                 <br />

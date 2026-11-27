@@ -158,17 +158,17 @@ export function StallRegisterSheet({
 
         <div className="flex gap-5 text-[15px] text-body">
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={electricity} onChange={(e) => setElectricity(e.target.checked)} className="size-4 accent-[#c2410c]" />
+            <input type="checkbox" checked={electricity} onChange={(e) => setElectricity(e.target.checked)} className="size-4 accent-[#2d5b8a]" />
             전기 있음
           </label>
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={water} onChange={(e) => setWater(e.target.checked)} className="size-4 accent-[#c2410c]" />
+            <input type="checkbox" checked={water} onChange={(e) => setWater(e.target.checked)} className="size-4 accent-[#2d5b8a]" />
             수도 있음
           </label>
         </div>
 
         <label className="flex items-start gap-2.5 rounded-[14px] bg-brand-soft px-3.5 py-3 text-[13px] leading-relaxed text-body">
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 size-4 accent-[#c2410c]" />
+          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 size-4 accent-[#2d5b8a]" />
           <span>
             <b>[필수] 점포 소유자 동의 확인</b>
             <br />

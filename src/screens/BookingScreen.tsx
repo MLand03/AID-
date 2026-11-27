@@ -59,7 +59,7 @@ function Timeline({ steps }: { steps: Booking['steps'] }) {
             ) : (
               <span
                 className={`relative z-10 size-[19px] shrink-0 rounded-full border-2 bg-white ${
-                  isCurrent ? 'border-brand' : 'border-line-strong'
+                  isCurrent ? 'border-theme' : 'border-line-strong'
                 }`}
               />
             )}
@@ -162,7 +162,7 @@ function BookingCard({
           <button
             type="button"
             onClick={onReport}
-            className="h-[46px] flex-1 rounded-[12px] border border-brand bg-brand-soft text-[15px] font-bold text-brand"
+            className="h-[46px] flex-1 rounded-[12px] border border-theme bg-brand-soft text-[15px] font-bold text-brand"
           >
             장사 리포트
           </button>

@@ -65,7 +65,7 @@ function ProfitReport({
         </div>
       </div>
 
-      <WeekdayLineChart values={e.marketVisitors} label="요일별 시장 방문객 (2019년 평균)" />
+      <WeekdayLineChart values={e.marketVisitors} label="요일별 시장 방문객 (공공데이터 기반 평균)" />
 
       <dl className="mt-4 flex flex-col gap-1.5 rounded-[12px] bg-canvas px-3.5 py-3 text-[13.5px]">
         <div className="flex justify-between">
@@ -94,7 +94,7 @@ function ProfitReport({
         <summary className="cursor-pointer font-bold text-body">어떻게 계산했나요?</summary>
         <ol className="mt-2 list-decimal space-y-1 pl-4">
           <li>
-            이 시장의 <b>요일별 평균 방문객</b>(2019년 365일)에 좌판 위치 계수 <b>{e.location}</b>
+            이 시장의 <b>요일별 평균 방문객</b>(공공데이터 기반)에 좌판 위치 계수 <b>{e.location}</b>
             (입구·코너 {ASSUMPTIONS.location.entrance} / 일반 {ASSUMPTIONS.location.normal} / 안쪽 {ASSUMPTIONS.location.inner})를
             곱해 좌판 앞을 지나가는 사람을 구해요.
           </li>
@@ -257,7 +257,7 @@ export function BookingSheet({
         <div className="mt-4 rounded-[16px] border border-line p-4 text-[13.5px] leading-relaxed text-sub">
           <p className="font-bold text-ink">예상 순수익 준비 중</p>
           {passersby == null
-            ? '이 시장은 아직 방문객 데이터가 없어서 예상 순수익과 추천 등급을 계산하지 않았어요. 지금은 부산·울산·창원 8개 시장부터 제공해요.'
+            ? '이 시장은 아직 분석에 쓸 공공데이터가 모이지 않았어요. 데이터와 장사 기록이 쌓이면 예상 순수익과 추천 등급을 보여 드려요.'
             : '내 상품 정보의 운영 기간이 1~30일이 아니에요. 다시 정해 주세요.'}
         </div>
       )}

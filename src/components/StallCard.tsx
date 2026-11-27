@@ -71,7 +71,7 @@ export function StallCard({
               유동인구 하루 <b className="text-ink">약 {formatPeople(passersby)}</b>
             </>
           ) : (
-            <span className="text-faint">유동인구 데이터 준비 중</span>
+            <span className="text-faint">유동인구 분석 준비 중</span>
           )}
         </p>
         <p className="mt-auto pt-1.5">

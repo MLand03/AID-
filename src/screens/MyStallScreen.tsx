@@ -300,7 +300,7 @@ export function MyStallScreen({
                       />
                       <span
                         className={`flex size-[22px] items-center justify-center rounded-[6px] border-2 peer-focus-visible:outline-2 ${
-                          done ? 'border-brand bg-brand text-white' : 'border-line-strong bg-white'
+                          done ? 'border-theme bg-brand text-white' : 'border-line-strong bg-white'
                         }`}
                         aria-hidden="true"
                       >

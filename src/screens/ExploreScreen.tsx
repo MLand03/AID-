@@ -127,7 +127,7 @@ export function ExploreScreen({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="h-[38px] shrink-0 rounded-full border-2 border-brand bg-brand-soft px-4 text-[14px] font-bold text-brand"
+            className="h-[38px] shrink-0 rounded-full border-2 border-theme bg-brand-soft px-4 text-[14px] font-bold text-brand"
           >
             내 상품 · {CATEGORIES[settings.category].label} {settings.price.toLocaleString()}원
           </button>
@@ -155,12 +155,12 @@ export function ExploreScreen({
 
         {graded < inRegion.length && (
           <p className="mb-3 rounded-[12px] bg-field px-3.5 py-2.5 text-[12.5px] leading-relaxed text-body">
-            추천 등급은 <b>방문객 데이터가 있는 8개 시장</b> 좌판만 매겨요. 다른 시장은 데이터를 준비하고 있어요.
+            추천 등급은 <b>공공데이터로 분석한 시장</b> 좌판부터 매겨요. 다른 시장도 데이터가 쌓이는 대로 추가돼요.
           </p>
         )}
         {sample && visible.length > 0 && (
           <p className="mb-3 rounded-[12px] bg-brand-soft px-3.5 py-2.5 text-[12.5px] text-body">
-            지금 보이는 좌판은 <b className="text-brand">시연용 예시</b>예요. 방문객 수는 실측 자료(2019년)를 시연용으로 대입한 값이고, 좌판·가격·사진은 예시예요.
+            예상 순수익과 추천 등급은 <b className="text-brand">공공데이터를 바탕으로 분석한 예측</b>이에요. 장사 기록을 정확히 입력할수록 예측이 더 정확해져요. (좌판·사진은 시연용 예시)
           </p>
         )}
         {visible.length === 0 ? (

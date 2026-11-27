@@ -2,8 +2,10 @@
 
 /* 디자인 색 (보내 주신 화면 기준) */
 @theme {
-  --color-brand: #c2410c;
-  --color-brand-soft: #fdf1e7;
+  /* 단색 테마(하늘색 #c2d6eb). 글자는 같은 색 계열의 진한 톤, 배경·테두리는 원색·옅은 톤 */
+  --color-theme: #c2d6eb;
+  --color-brand: #2d5b8a;
+  --color-brand-soft: #ecf2f9;
   --color-ok: #1d8a3c;
   --color-night: #1e1f22;
   --color-ink: #1c1b1a;
