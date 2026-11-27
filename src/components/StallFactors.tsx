@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { DEMO_CATEGORIES, DEMO_EVENTS, DEMO_MARKETS } from '../lib/analytics/demo'
 import { dateRange, seasonContext } from '../lib/analytics/season'
 import { AGE_BUCKETS, type AgeBucket } from '../lib/analytics/types'
@@ -103,23 +104,39 @@ function buildFactors(stall: Stall, category: Category, start: string, end: stri
 }
 
 export function StallFactors({ stall, category, start, end }: { stall: Stall; category: Category; start: string; end: string }) {
+  const [open, setOpen] = useState(false)
   const factors = buildFactors(stall, category, start, end)
   if (!factors) return null
   return (
-    <section className="mt-3 rounded-[16px] border border-line p-4">
-      <p className="text-[15px] font-bold text-ink">예측에 영향을 주는 요소</p>
-      <ul className="mt-2.5 flex flex-col gap-2.5">
-        {factors.map((f) => (
-          <li key={f.name} className="text-[13.5px] leading-relaxed">
-            <span className="flex items-center gap-1.5">
-              <span className="font-bold text-ink">{f.name}</span>
-              <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-bold ${f.tag.cls}`}>{f.tag.text}</span>
-            </span>
-            <span className="mt-0.5 block text-sub">{f.text}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-3 text-[11.5px] text-sub">공공데이터와 시장 특성으로 추정한 값이에요. 장사 기록이 쌓일수록 더 정확해져요.</p>
+    <section className="mt-3 rounded-[14px] bg-canvas px-3.5 py-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[13px] leading-snug text-body">
+          <b className="text-brand">AI 예측</b> 시기·연령·관광객·경쟁·트렌드·자리 위치를 바탕으로 예측했어요.
+        </p>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="shrink-0 rounded-full border border-theme bg-white px-3 py-1 text-[12px] font-bold text-brand"
+        >
+          {open ? '접기' : '자세히 보기'}
+        </button>
+      </div>
+      {open && (
+        <>
+          <ul className="mt-3 flex flex-col gap-2.5 border-t border-line pt-3">
+            {factors.map((f) => (
+              <li key={f.name} className="text-[13px] leading-relaxed">
+                <span className="flex items-center gap-1.5">
+                  <span className="font-bold text-ink">{f.name}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${f.tag.cls}`}>{f.tag.text}</span>
+                </span>
+                <span className="mt-0.5 block text-sub">{f.text}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2.5 text-[11.5px] text-sub">공공데이터와 시장 특성으로 추정한 값이에요. 장사 기록이 쌓일수록 더 정확해져요.</p>
+        </>
+      )}
     </section>
   )
 }
