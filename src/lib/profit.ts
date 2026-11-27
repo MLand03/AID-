@@ -260,3 +260,11 @@ export const GRADE_INK: Record<Grade, string> = {
   C: '#0f3d1e',
   D: '#1f5a33',
 }
+
+/** 탭 글자색: 강력 추천(진한 녹색) → 대안 제시(연한 녹색). 회색 바탕에서도 읽히게 가장 연한 색도 너무 옅지 않게 했어요 */
+export const GRADE_TEXT_COLOR: Record<Grade, string> = {
+  A: '#0e4f24',
+  B: '#1d6f37',
+  C: '#348a4d',
+  D: '#5a9f6c',
+}

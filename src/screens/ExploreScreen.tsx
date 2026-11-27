@@ -4,8 +4,7 @@ import { StallCard } from '../components/StallCard'
 import type { CSSProperties } from 'react'
 import {
   CATEGORIES,
-  GRADE_COLOR,
-  GRADE_INK,
+  GRADE_TEXT_COLOR,
   GRADE_LABEL,
   periodDays,
   type Grade,
@@ -157,16 +156,11 @@ export function ExploreScreen({
           ))}
         </div>
 
-        {/* 추천 등급 탭: 누르지 않은 탭은 강력 추천(진한 녹색) → 대안 제시(연한 녹색) 순으로 색이 연해져요 */}
+        {/* 추천 등급 탭: 배경은 원래대로(회색 바탕, 누르면 흰색), 글자색만 강력 추천(진한 녹색) → 대안 제시(연한 녹색)로 연해져요 */}
         <div className="mt-4 flex gap-1 rounded-[14px] bg-field p-1" role="tablist" aria-label="추천 등급">
           {GRADE_TABS.map((t) => {
             const selected = tab === t
-            const color = t === 'all' ? undefined : GRADE_COLOR[t]
-            const style: CSSProperties | undefined = selected
-              ? ({ '--tw-ring-color': color ?? '#1c1b1a' } as CSSProperties)
-              : color
-                ? { background: color, color: GRADE_INK[t as Grade] }
-                : undefined
+            const style: CSSProperties | undefined = t === 'all' ? undefined : { color: GRADE_TEXT_COLOR[t] }
             return (
               <button
                 key={t}
@@ -176,7 +170,7 @@ export function ExploreScreen({
                 onClick={() => setTab(t)}
                 className={`flex h-[48px] min-w-0 flex-col items-center justify-center rounded-[11px] px-0.5 leading-tight font-bold ${
                   t === 'all' ? 'flex-[0.8]' : 'flex-1'
-                } ${selected ? 'bg-white text-ink shadow-sm ring-2' : t === 'all' ? 'text-sub' : ''}`}
+                } ${selected ? 'bg-white shadow-sm' : ''} ${t === 'all' ? (selected ? 'text-ink' : 'text-sub') : ''}`}
                 style={style}
               >
                 <span className="text-[12.5px] tracking-tight break-keep">{t === 'all' ? '전체' : GRADE_LABEL[t]}</span>
