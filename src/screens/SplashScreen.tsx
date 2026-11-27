@@ -52,7 +52,7 @@ export function SplashScreen({ onDone }: { onDone: () => void }) {
       </div>
       <div className={`mt-10 text-center ${stage === 'text' ? 'vm-rise' : 'invisible'}`}>
         <p className="text-[40px] leading-none font-black tracking-tight">좌판기</p>
-        <p className="mt-3 text-[15px] font-medium text-[#33405e]">자판기에서 공실을 뽑다</p>
+        <p className="mt-3 text-[15px] font-medium text-[#33405e]">자판기처럼 쉽게 빌리는 시장 좌판</p>
       </div>
     </button>
   )

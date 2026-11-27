@@ -257,7 +257,7 @@ export function BookingSheet({
         <div className="mt-4 rounded-[16px] border border-line p-4 text-[13.5px] leading-relaxed text-sub">
           <p className="font-bold text-ink">예상 순수익 준비 중</p>
           {passersby == null
-            ? '이 시장은 아직 방문객 데이터가 없어서 예상 순수익과 추천 등급을 계산하지 않았어요. 지금은 홍성군 8개 시장부터 제공해요.'
+            ? '이 시장은 아직 방문객 데이터가 없어서 예상 순수익과 추천 등급을 계산하지 않았어요. 지금은 부산·울산·창원 8개 시장부터 제공해요.'
             : '내 상품 정보의 운영 기간이 1~30일이 아니에요. 다시 정해 주세요.'}
         </div>
       )}

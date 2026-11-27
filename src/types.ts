@@ -7,7 +7,7 @@ export type StallKind = 'vacation' | 'vacant'
 
 export type PriceUnit = 'day' | 'week'
 
-export type Region = '전체 지역' | '충남 전체' | '부울경 전체' | '부산 전체' | '울산 전체' | '경남 전체'
+export type Region = '전체 지역' | '부울경 전체' | '부산 전체' | '울산 전체' | '경남 전체'
 
 export type Province = '충남' | '부산' | '울산' | '경남'
 
