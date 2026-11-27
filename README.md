@@ -83,7 +83,7 @@
 |---|---|
 | `001_region_summary_match_list.sql` | 지도 구역 숫자를 탐색 목록과 맞춤 (휴가 모드 끈 좌판 제외) |
 | `002_busanjin_sample_stalls.sql` | 부산진구 예시 좌판을 유동인구 격자 위치로 옮기고 6개 추가 (추천 등급 시연용) |
-| `003_product_info_and_photos.sql` | 프로필에 내 상품 정보 칸, 좌판 사진 칸, 사진 저장소(stall-photos) 추가 |
+| `005_product_info_and_photos.sql` | 프로필에 내 상품 정보 칸, 좌판 사진 칸, 사진 저장소(stall-photos) 추가 |
 
 ### 비밀번호 재설정 메일 설정
 
