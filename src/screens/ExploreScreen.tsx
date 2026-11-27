@@ -22,6 +22,7 @@ export function ExploreScreen({
   onRegionChange,
   liked,
   onToggleLike,
+  onOpenStall,
 }: {
   stalls: Stall[]
   sample: boolean
@@ -31,6 +32,7 @@ export function ExploreScreen({
   onRegionChange: (r: Region) => void
   liked: Set<string>
   onToggleLike: (id: string) => void
+  onOpenStall: (s: Stall) => void
 }) {
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<'all' | StallKind>('all')
@@ -174,6 +176,7 @@ export function ExploreScreen({
                   unit={unit}
                   liked={liked.has(s.id)}
                   onToggleLike={() => onToggleLike(s.id)}
+                  onOpen={() => onOpenStall(s)}
                 />
               </li>
             ))}

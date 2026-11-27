@@ -1,4 +1,4 @@
-import { formatMD, formatPrice, unitLabel } from '../lib/rules'
+import { formatMD, formatPrice, parseDate, unitLabel } from '../lib/rules'
 import type { PriceUnit, Stall } from '../types'
 import { HeartIcon, StoreIcon } from './Icons'
 
@@ -6,7 +6,7 @@ const KIND_LABEL = { vacation: '휴가 대여', vacant: '공실' } as const
 
 function periodText(s: Stall) {
   if (s.kind === 'vacant' || !s.availableTo) return `상시 대여 (최소 ${s.minDays % 7 === 0 ? `${s.minDays / 7}주` : `${s.minDays}일`})`
-  return `${formatMD(new Date(s.availableFrom))} ~ ${formatMD(new Date(s.availableTo))} (상인 휴가)`
+  return `${formatMD(parseDate(s.availableFrom))} ~ ${formatMD(parseDate(s.availableTo))} (상인 휴가)`
 }
 
 export function StallCard({
@@ -14,15 +14,26 @@ export function StallCard({
   unit,
   liked,
   onToggleLike,
+  onOpen,
 }: {
   stall: Stall
   unit: PriceUnit
   liked: boolean
   onToggleLike: () => void
+  onOpen: () => void
 }) {
   const price = unit === 'week' ? stall.priceWeek : stall.priceDay
   return (
-    <article className="flex gap-3 rounded-[18px] border border-line bg-white p-2.5">
+    <article
+      className="flex cursor-pointer gap-3 rounded-[18px] border border-line bg-white p-2.5 active:bg-canvas"
+      onClick={onOpen}
+      role="button"
+      tabIndex={0}
+      aria-label={`${stall.market} ${stall.spot} 예약 요청`}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') onOpen()
+      }}
+    >
       <div
         className="relative flex h-[132px] w-[112px] shrink-0 items-center justify-center rounded-[14px]"
         style={{ background: stall.thumbColor }}
@@ -42,7 +53,10 @@ export function StallCard({
           <h3 className="text-[16.5px] leading-tight font-bold text-ink">{stall.market}</h3>
           <button
             type="button"
-            onClick={onToggleLike}
+            onClick={(e) => {
+              e.stopPropagation()
+              onToggleLike()
+            }}
             aria-label={liked ? '찜 해제' : '찜하기'}
             aria-pressed={liked}
             className={liked ? 'text-brand' : 'text-faint'}

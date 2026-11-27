@@ -55,3 +55,46 @@ export function EmptyCard({ title, body, children }: { title: string; body?: str
     </div>
   )
 }
+
+/** 아래에서 올라오는 시트 (예약 요청, 좌판 등록, 프로필 수정) */
+export function BottomSheet({
+  title,
+  onClose,
+  children,
+}: {
+  title: string
+  onClose: () => void
+  children: ReactNode
+}) {
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[88%] w-full max-w-[480px] flex-col rounded-t-[22px] bg-white"
+      >
+        <div className="flex shrink-0 items-center justify-between px-5 pt-5 pb-3">
+          <h2 className="text-[19px] font-bold text-ink">{title}</h2>
+          <button type="button" onClick={onClose} className="text-[14px] text-sub" aria-label="닫기">
+            닫기
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-[calc(20px+env(safe-area-inset-bottom))]">{children}</div>
+      </div>
+    </div>
+  )
+}
+
+/** 이름표가 붙은 입력칸 */
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="flex min-w-0 flex-1 flex-col gap-1.5">
+      <span className="text-[13px] font-bold text-body">{label}</span>
+      {children}
+      {hint && <span className="text-[12px] text-sub">{hint}</span>}
+    </label>
+  )
+}
+

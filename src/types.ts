@@ -9,13 +9,15 @@ export type PriceUnit = 'day' | 'week'
 
 export type Region = '부산 전체' | '울산 전체' | '경남 전체' | '부울경 전체'
 
+export type Province = '부산' | '울산' | '경남'
+
 export interface Stall {
   id: string
   kind: StallKind
   market: string // 시장 이름. 예: 부평깡통시장
   district: string // 예: 부산 중구
   region?: string // 지도에서 묶는 구역. 예: 부산진구, 김해
-  province?: '부산' | '울산' | '경남'
+  province?: Province
   spot: string // 좌판 위치. 예: 야시장 골목 A-12
   sizePyeong: number // 약 몇 평
   description: string // 한 줄 소개
@@ -29,6 +31,8 @@ export interface Stall {
   thumbColor: string // 사진 대신 쓰는 카드 색
   lng: number
   lat: number
+  isSample?: boolean // 시연용 예시 좌판
+  ownerId?: string | null
 }
 
 /** 지도에 띄우는 구역별 요약 */
@@ -41,11 +45,13 @@ export interface RegionSummary {
   avgPriceWeek: number
 }
 
-/** 로그인 상태. DB를 붙이기 전이라 게스트만 실제로 동작해요. */
-export type Session = { type: 'guest' } | { type: 'member'; email: string }
+/** 로그인 상태. member 는 Supabase 회원, guest 는 둘러보기만 */
+export type Session = { type: 'guest' } | { type: 'member'; userId: string; email: string }
 
 /** 앱 안에서의 역할. 팝업 호스트 = 좌판을 빌려 쓰는 사람, 시장 상인 = 좌판을 빌려주는 사람 */
 export type Role = 'host' | 'merchant'
+
+export type BookingStatus = 'requested' | 'accepted' | 'rejected' | 'cancelled'
 
 /** 예약 진행 단계 하나 */
 export interface BookingStep {
@@ -58,6 +64,7 @@ export interface BookingStep {
 export interface Booking {
   id: string
   code: string // 예약번호. 예: JP-1201-0412
+  status: BookingStatus
   market: string
   spotCode: string // 예: A-12
   area: string // 예: 야시장 골목
@@ -77,6 +84,7 @@ export interface Booking {
 /** 시장 상인의 내 좌판 */
 export interface MyStall {
   id: string
+  kind: StallKind
   market: string
   spotCode: string
   area: string
@@ -88,11 +96,13 @@ export interface MyStall {
   priceWeek: number
   priceDay: number
   vacation: { on: boolean; start: string; end: string }
+  prepDone: number[] // 휴가 전 준비에서 끝낸 항목 번호
 }
 
 /** 내 좌판에 들어온 대여 요청 */
 export interface RentalRequest {
   id: string
+  status: BookingStatus
   brand: string // 예: 핸드메이드 키링 '조개껍질'
   summary: string // 예: 부산 관광 기념 키링·스티커
   start: string
@@ -102,11 +112,39 @@ export interface RentalRequest {
   total: number
 }
 
-/** MY 화면 숫자 */
+/** MY 화면 정보 */
 export interface ProfileStats {
   name: string
+  phone?: string | null
+  role?: Role
   businessVerified: boolean
   usedPopups: number
   reviews: number
   lentCount: number
+}
+
+/** 예약 요청을 보낼 때 */
+export interface BookingDraft {
+  stallId: string
+  brandName: string
+  brandSummary: string
+  start: string
+  end: string
+}
+
+/** 내 좌판 등록할 때 */
+export interface StallDraft {
+  market: string
+  kind: StallKind
+  spot: string
+  sizePyeong: number
+  description: string
+  availableFrom: string
+  availableTo: string | null
+  minDays: number
+  priceDay: number
+  priceWeek: number
+  electricity: boolean
+  water: boolean
+  ownerConsent: boolean
 }

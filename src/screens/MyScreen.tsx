@@ -1,8 +1,68 @@
-import { Segmented } from '../components/ui'
+
 import { useNotice } from '../lib/useNotice'
 import { SOON } from '../lib/rules'
 import { UserIcon } from '../components/Icons'
+import { useState } from 'react'
+import { BottomSheet, Field, Segmented } from '../components/ui'
+import { friendlyError, updateProfile } from '../lib/db'
+import { inputClass, primaryButton } from '../lib/styles'
 import type { ProfileStats, Role, Session } from '../types'
+
+// 프로필 수정: 이름·전화번호는 본인만 보고 고칠 수 있어요 (DB의 RLS 규칙)
+function ProfileSheet({
+  userId,
+  email,
+  profile,
+  onClose,
+  onSaved,
+}: {
+  userId: string
+  email: string
+  profile: ProfileStats | null
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const [name, setName] = useState(profile?.name ?? '')
+  const [phone, setPhone] = useState(profile?.phone ?? '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function save() {
+    setError('')
+    if (!name.trim()) return setError('이름을 입력해 주세요')
+    const p = phone.replace(/[^0-9-]/g, '')
+    if (p && !/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(p)) return setError('전화번호를 다시 확인해 주세요')
+    setBusy(true)
+    try {
+      await updateProfile(userId, { name: name.trim(), phone: p || null })
+      onSaved()
+    } catch (e) {
+      setError(friendlyError(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <BottomSheet title="프로필 수정" onClose={onClose}>
+      <div className="flex flex-col gap-3.5">
+        <Field label="이메일 (로그인 아이디)">
+          <input value={email} disabled className={`${inputClass} opacity-60`} />
+        </Field>
+        <Field label="이름">
+          <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className={inputClass} />
+        </Field>
+        <Field label="전화번호 (선택)" hint="예약이 확정되면 상인과 연락할 때 써요. 본인만 볼 수 있어요.">
+          <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="010-0000-0000" className={inputClass} />
+        </Field>
+        {error && <p className="text-center text-[13px] text-brand">{error}</p>}
+        <button type="button" disabled={busy} onClick={save} className={primaryButton}>
+          {busy ? '저장하는 중…' : '저장하기'}
+        </button>
+      </div>
+    </BottomSheet>
+  )
+}
 
 // MY 탭. 위쪽에서 팝업 호스트 / 시장 상인 역할을 바꾸면 숫자와 메뉴가 그 역할에 맞게 바뀌어요.
 
@@ -49,6 +109,7 @@ export function MyScreen({
   likedCount,
   stallCount,
   onLogout,
+  onProfileChanged,
 }: {
   session: Session
   profile: ProfileStats | null
@@ -57,8 +118,10 @@ export function MyScreen({
   likedCount: number
   stallCount: number
   onLogout: () => void
+  onProfileChanged: () => void
 }) {
   const [notice, showNotice] = useNotice()
+  const [editing, setEditing] = useState(false)
   const guest = session.type === 'guest'
   const name = guest ? '게스트' : (profile?.name ?? '이름 없음')
   const roleName = role === 'host' ? '팝업 호스트' : '시장 상인'
@@ -94,7 +157,7 @@ export function MyScreen({
           </div>
           <button
             type="button"
-            onClick={() => (guest ? onLogout() : pick('프로필 수정'))}
+            onClick={() => (guest ? onLogout() : setEditing(true))}
             className="h-[36px] shrink-0 rounded-[10px] border border-line-strong bg-white px-3.5 text-[13.5px] text-ink"
           >
             {guest ? '로그인' : '프로필 수정'}
@@ -132,6 +195,19 @@ export function MyScreen({
           </button>
         </div>
       </main>
+      {editing && session.type === 'member' && (
+        <ProfileSheet
+          userId={session.userId}
+          email={session.email}
+          profile={profile}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false)
+            showNotice('프로필을 저장했어요')
+            onProfileChanged()
+          }}
+        />
+      )}
       {notice}
     </div>
   )

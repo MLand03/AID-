@@ -1,66 +1,157 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
+import { Field } from '../components/ui'
+import { friendlyError, sendPasswordReset, signIn, signUp } from '../lib/db'
+import { inputClass, primaryButton } from '../lib/styles'
+import { isSupabaseReady } from '../lib/supabase'
 import type { Session } from '../types'
 
-// 로그인 화면 틀. DB를 붙이기 전이라 이메일 로그인은 아직 동작하지 않고, 게스트로만 들어갈 수 있어요.
-export function LoginScreen({ onLogin }: { onLogin: (s: Session) => void }) {
+// 로그인 · 회원가입 · 비밀번호 찾기
+// 회원 정보는 Supabase Auth 에 저장돼요. 비밀번호는 Supabase 가 암호화해서 보관하고, 앱은 볼 수 없어요.
+// 게스트로 둘러보기는 서버 없이도 돼요.
+
+type Mode = 'login' | 'signup' | 'reset'
+
+export function LoginScreen({ onGuest }: { onGuest: (s: Session) => void }) {
+  const [mode, setMode] = useState<Mode>('login')
+  const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [password2, setPassword2] = useState('')
+  const [agree, setAgree] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+
+  function switchMode(m: Mode) {
+    setMode(m)
+    setError('')
+    setNotice('')
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    setNotice('')
+    if (!isSupabaseReady) {
+      setError('아직 서버가 연결되지 않았어요. 지금은 게스트로 둘러보세요.')
+      return
+    }
+    if (mode === 'signup') {
+      if (!name.trim()) return setError('이름을 입력해 주세요')
+      if (password.length < 6) return setError('비밀번호는 6자 이상이어야 해요')
+      if (password !== password2) return setError('비밀번호가 서로 달라요')
+      if (!agree) return setError('개인정보 수집·이용에 동의해 주세요')
+    }
+    setBusy(true)
+    try {
+      if (mode === 'login') {
+        await signIn(email.trim(), password)
+        // 로그인되면 App 이 바로 다음 화면으로 넘겨요
+      } else if (mode === 'signup') {
+        const loggedIn = await signUp(email.trim(), password, name.trim())
+        if (!loggedIn) {
+          setNotice('가입 확인 메일을 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요.')
+          switchMode('login')
+          setNotice('가입 확인 메일을 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요.')
+        }
+      } else {
+        await sendPasswordReset(email.trim())
+        setNotice('비밀번호를 다시 정하는 링크를 메일로 보냈어요.')
+      }
+    } catch (err) {
+      setError(friendlyError(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const title = { login: '로그인', signup: '회원가입', reset: '비밀번호 찾기' }[mode]
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-white px-6 pt-20 pb-8">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-white px-6 pt-16 pb-8">
       <h1 className="text-[34px] font-black tracking-tight text-brand">좌판기</h1>
-      <p className="mt-1.5 text-[15px] text-sub">부울경 시장 좌판 대여</p>
+      <p className="mt-1.5 text-[15px] text-sub">{mode === 'login' ? '부울경 시장 좌판 대여' : title}</p>
 
-      <form
-        className="mt-12 flex flex-col gap-3"
-        onSubmit={(e) => {
-          e.preventDefault()
-          setNotice('로그인은 서버 연결 후 사용할 수 있어요. 지금은 게스트로 둘러보세요.')
-        }}
-      >
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-bold text-body">이메일</span>
+      <form className="mt-10 flex flex-col gap-3" onSubmit={submit} noValidate>
+        {mode === 'signup' && (
+          <Field label="이름">
+            <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="홍길동" className={inputClass} />
+          </Field>
+        )}
+        <Field label="이메일">
           <input
             type="email"
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="example@email.com"
-            className="h-[50px] rounded-[14px] border border-line-strong bg-field px-4 text-[15.5px] text-ink outline-none placeholder:text-faint focus:border-brand"
+            className={inputClass}
           />
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-bold text-body">비밀번호</span>
-          <input
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="비밀번호"
-            className="h-[50px] rounded-[14px] border border-line-strong bg-field px-4 text-[15.5px] text-ink outline-none placeholder:text-faint focus:border-brand"
-          />
-        </label>
-        <button type="submit" className="mt-3 h-[52px] rounded-[14px] bg-brand text-[16px] font-bold text-white">
-          로그인
+        </Field>
+        {mode !== 'reset' && (
+          <Field label="비밀번호" hint={mode === 'signup' ? '6자 이상' : undefined}>
+            <input
+              type="password"
+              autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="비밀번호"
+              className={inputClass}
+            />
+          </Field>
+        )}
+        {mode === 'signup' && (
+          <>
+            <Field label="비밀번호 확인">
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={password2}
+                onChange={(e) => setPassword2(e.target.value)}
+                placeholder="한 번 더 입력"
+                className={inputClass}
+              />
+            </Field>
+            <label className="mt-1 flex items-start gap-2.5 text-[13px] leading-relaxed text-body">
+              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1 size-4 accent-[#c2410c]" />
+              <span>
+                <b>[필수] 개인정보 수집·이용 동의</b>
+                <br />
+                이름, 이메일, (선택) 전화번호를 회원 관리와 예약 확인에만 써요. 탈퇴를 요청하면 지워요.
+              </span>
+            </label>
+          </>
+        )}
+
+        <button type="submit" disabled={busy} className={`mt-3 ${primaryButton}`}>
+          {busy ? '잠시만요…' : mode === 'reset' ? '재설정 메일 보내기' : title}
         </button>
-        {notice && <p className="text-center text-[13px] text-brand">{notice}</p>}
+        {error && <p className="text-center text-[13px] text-brand">{error}</p>}
+        {notice && <p className="text-center text-[13px] text-ok">{notice}</p>}
       </form>
 
       <div className="mt-5 flex justify-center gap-4 text-[13px] text-sub">
-        <button type="button" onClick={() => setNotice('회원가입은 서버 연결 후 사용할 수 있어요.')}>
-          회원가입
-        </button>
-        <span className="text-line-strong">|</span>
-        <button type="button" onClick={() => setNotice('비밀번호 찾기는 서버 연결 후 사용할 수 있어요.')}>
-          비밀번호 찾기
-        </button>
+        {mode === 'login' ? (
+          <>
+            <button type="button" onClick={() => switchMode('signup')}>
+              회원가입
+            </button>
+            <span className="text-line-strong">|</span>
+            <button type="button" onClick={() => switchMode('reset')}>
+              비밀번호 찾기
+            </button>
+          </>
+        ) : (
+          <button type="button" onClick={() => switchMode('login')}>
+            로그인으로 돌아가기
+          </button>
+        )}
       </div>
 
       <div className="mt-auto pt-10">
         <button
           type="button"
-          onClick={() => onLogin({ type: 'guest' })}
+          onClick={() => onGuest({ type: 'guest' })}
           className="h-[52px] w-full rounded-[14px] border border-line-strong bg-white text-[16px] font-bold text-ink"
         >
           게스트로 둘러보기

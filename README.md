@@ -29,6 +29,26 @@
 - 내 컴퓨터: `server/index.js` (Express, 4000번) — `npm run dev`가 `/api`를 여기로 넘겨요.
 - Vercel 배포: `api/stalls.js`, `api/regions.js` — Vercel이 화면과 함께 자동으로 배포해요. 둘 다 같은 `server/sample-data.js`를 읽어요.
 
+## 서버: Supabase 연결하기
+
+DB·로그인은 Supabase를 써요. 연결 전에는 앱이 시연용 예시 데이터로만 돌고, 회원가입·예약·내 좌판 저장은 안 돼요.
+
+1. supabase.com 에서 프로젝트를 만들어요 (Region: Northeast Asia (Seoul) 추천).
+2. **SQL Editor** 에 `supabase/schema.sql` 을 통째로 붙여 넣고 Run → 이어서 `supabase/seed.sql` 도 Run.
+3. **Authentication → Sign In / Providers → Email**: 해커톤 시연용이면 *Confirm email* 을 끄면 가입하자마자 로그인돼요. 켜 두면 메일 인증 후 로그인해요.
+4. **Project Settings → API** 의 *Project URL* 과 *anon public* 키를
+   - 내 컴퓨터: `.env.example` 을 복사해 `.env.local` 로 만들고 채워요 (GitHub에 안 올라가요).
+   - Vercel: Project → Settings → Environment Variables 에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` 로 넣고 다시 배포해요.
+
+| 표 | 들어 있는 것 | 누가 볼 수 있나 (RLS) |
+|---|---|---|
+| `profiles` | 이름, 전화번호, 역할, 사업자 인증 | 본인만 |
+| `stalls` | 좌판 (예시 좌판 포함) | 누구나. 소유자 동의 없는 좌판은 안 보임 |
+| `bookings` | 예약 요청·확정 | 예약한 호스트와 그 좌판 상인만 |
+| `likes` | 찜 | 본인만 |
+
+DB가 지켜 주는 규칙: 예약 1~30일, 가격은 DB가 다시 계산, 확정 예약끼리 날짜 겹침 금지(이중 예약 방지), 내 좌판은 예약 불가, 사업자·상인회 인증은 본인이 못 바꿈.
+
 ## 실행
 
 ```

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { EmptyCard, ScreenHeader, Segmented } from '../components/ui'
 import { useNotice } from '../lib/useNotice'
+import { cancelBooking, friendlyError } from '../lib/db'
 import { SOON } from '../lib/rules'
 import { daysBetween, formatMD, formatMDW, formatPrice, formatUnits, parseDate, startOfToday, unitLabel } from '../lib/rules'
 import type { Booking } from '../types'
@@ -11,12 +12,16 @@ import type { Booking } from '../types'
 type Phase = 'upcoming' | 'ongoing' | 'past'
 
 function phaseOf(b: Booking, today: Date): Phase {
+  if (b.status === 'rejected' || b.status === 'cancelled') return 'past'
   if (today < parseDate(b.start)) return 'upcoming'
   if (today > parseDate(b.end)) return 'past'
   return 'ongoing'
 }
 
 function badgeText(b: Booking, phase: Phase, today: Date) {
+  if (b.status === 'rejected') return '상인이 거절했어요'
+  if (b.status === 'cancelled') return '요청을 취소했어요'
+  if (b.status === 'requested') return `상인 확인 중 · 입점 D-${Math.max(daysBetween(today, parseDate(b.start)), 0)}`
   if (phase === 'upcoming') return `입점 D-${daysBetween(today, parseDate(b.start))}`
   if (phase === 'ongoing') return `이용 중 · ${daysBetween(today, parseDate(b.end))}일 남음`
   return '이용 완료'
@@ -71,7 +76,18 @@ function Timeline({ steps }: { steps: Booking['steps'] }) {
   )
 }
 
-function BookingCard({ b, phase, onSoon }: { b: Booking; phase: Phase; onSoon: (t: string) => void }) {
+function BookingCard({
+  b,
+  phase,
+  onSoon,
+  onChanged,
+}: {
+  b: Booking
+  phase: Phase
+  onSoon: (t: string) => void
+  onChanged: () => void
+}) {
+  const ended = b.status === 'rejected' || b.status === 'cancelled'
   const today = startOfToday()
   const fee = b.unitPrice * b.units
   return (
@@ -79,7 +95,7 @@ function BookingCard({ b, phase, onSoon }: { b: Booking; phase: Phase; onSoon: (
       <div className="flex items-center justify-between">
         <span
           className={`rounded-[8px] px-2.5 py-1 text-[13.5px] font-bold ${
-            phase === 'past' ? 'bg-field text-sub' : 'bg-brand-soft text-brand'
+            phase === 'past' || ended ? 'bg-field text-sub' : 'bg-brand-soft text-brand'
           }`}
         >
           {badgeText(b, phase, today)}
@@ -119,16 +135,35 @@ function BookingCard({ b, phase, onSoon }: { b: Booking; phase: Phase; onSoon: (
         </div>
       </dl>
 
-      <Timeline steps={b.steps} />
+      {!ended && <Timeline steps={b.steps} />}
 
-      <div className="mt-4 flex gap-2">
-        <button
-          type="button"
-          onClick={() => onSoon('상인 문의는 ' + SOON)}
-          className="h-[46px] flex-1 rounded-[12px] border border-line-strong bg-white text-[15px] text-ink"
-        >
-          상인에게 문의
-        </button>
+      <div className={`mt-4 flex gap-2 ${ended ? 'hidden' : ''}`}>
+        {b.status === 'requested' ? (
+          <button
+            type="button"
+            onClick={async () => {
+              if (!window.confirm('이 예약 요청을 취소할까요?')) return
+              try {
+                await cancelBooking(b.id)
+                onSoon('예약 요청을 취소했어요')
+                onChanged()
+              } catch (e) {
+                onSoon(friendlyError(e))
+              }
+            }}
+            className="h-[46px] flex-1 rounded-[12px] border border-line-strong bg-white text-[15px] text-ink"
+          >
+            요청 취소
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onSoon('상인 문의는 ' + SOON)}
+            className="h-[46px] flex-1 rounded-[12px] border border-line-strong bg-white text-[15px] text-ink"
+          >
+            상인에게 문의
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onSoon('입점 안내는 ' + SOON)}
@@ -141,7 +176,15 @@ function BookingCard({ b, phase, onSoon }: { b: Booking; phase: Phase; onSoon: (
   )
 }
 
-export function BookingScreen({ bookings }: { bookings: Booking[] }) {
+export function BookingScreen({
+  bookings,
+  loggedIn,
+  onChanged,
+}: {
+  bookings: Booking[]
+  loggedIn: boolean
+  onChanged: () => void
+}) {
   const [tab, setTab] = useState<Phase>('upcoming')
   const [notice, showNotice] = useNotice()
   const today = startOfToday()
@@ -172,12 +215,15 @@ export function BookingScreen({ bookings }: { bookings: Booking[] }) {
 
       <main className="min-h-0 flex-1 overflow-y-auto bg-canvas px-4 pt-4 pb-6">
         {list.length === 0 ? (
-          <EmptyCard title={empty[tab]} body="탐색에서 마음에 드는 좌판을 골라 날짜를 예약해 보세요." />
+          <EmptyCard
+            title={loggedIn ? empty[tab] : '로그인하면 내 예약이 보여요'}
+            body={loggedIn ? '탐색에서 좌판 카드를 눌러 날짜를 예약해 보세요.' : 'MY 탭에서 로그인하거나 회원가입해 주세요.'}
+          />
         ) : (
           <ul className="flex flex-col gap-3">
             {list.map((b) => (
               <li key={b.id}>
-                <BookingCard b={b} phase={tab} onSoon={showNotice} />
+                <BookingCard b={b} phase={tab} onSoon={showNotice} onChanged={onChanged} />
               </li>
             ))}
           </ul>

@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { EmptyCard, ScreenHeader } from '../components/ui'
 import { useNotice } from '../lib/useNotice'
-import { SOON } from '../lib/rules'
 import { formatMDW, formatMD, formatPrice, formatUnits, MAX_USE_DAYS, parseDate, countUseDays } from '../lib/rules'
-import type { MyStall, RentalRequest } from '../types'
+import { StallRegisterSheet } from '../components/StallRegisterSheet'
+import { decideRequest, friendlyError, updateMyStall } from '../lib/db'
+import type { MyStall, RentalRequest, Session } from '../types'
 
 // 내 좌판 탭 (시장 상인이 보는 화면)
 // 상인이 쉬는 기간에 자기 좌판을 팝업에 빌려주는 '휴가 대여'를 켜고, 들어온 요청을 수락·거절해요.
@@ -63,7 +64,7 @@ function RequestCard({
   onDecide,
 }: {
   r: RentalRequest
-  state: 'pending' | 'accepted' | 'rejected'
+  state: RentalRequest['status']
   onDecide: (s: 'accepted' | 'rejected') => void
 }) {
   return (
@@ -73,7 +74,7 @@ function RequestCard({
       <p className="mt-1 text-[14px] text-body">
         {formatMD(parseDate(r.start))} ~ {formatMD(parseDate(r.end))} · {formatUnits(r.unit, r.units)} {formatPrice(r.total)}
       </p>
-      {state === 'pending' ? (
+      {state === 'requested' ? (
         <div className="mt-3 flex gap-2">
           <button
             type="button"
@@ -92,23 +93,59 @@ function RequestCard({
         </div>
       ) : (
         <p className={`mt-3 text-[14px] font-bold ${state === 'accepted' ? 'text-ok' : 'text-sub'}`}>
-          {state === 'accepted' ? '수락했어요 · 상인회 확인 후 예약이 확정돼요' : '거절했어요'}
+          {state === 'accepted' ? '수락했어요 · 예약이 확정됐어요' : state === 'rejected' ? '거절했어요' : '호스트가 취소했어요'}
         </p>
       )}
     </article>
   )
 }
 
-export function MyStallScreen({ stall, requests }: { stall: MyStall | null; requests: RentalRequest[] }) {
+export function MyStallScreen({
+  session,
+  stall,
+  requests,
+  onChanged,
+  onNeedLogin,
+}: {
+  session: Session
+  stall: MyStall | null
+  requests: RentalRequest[]
+  onChanged: () => void
+  onNeedLogin: () => void
+}) {
   const [notice, showNotice] = useNotice()
-  // 아래 값들은 아직 서버에 저장하지 않고 이 화면 안에서만 바뀌어요.
+  // 바꾸면 바로 화면에 보이고, 뒤에서 서버(Supabase)에 저장해요
   const [on, setOn] = useState(stall?.vacation.on ?? false)
   const [start, setStart] = useState(stall?.vacation.start ?? '')
   const [end, setEnd] = useState(stall?.vacation.end ?? '')
-  const [checked, setChecked] = useState<Set<number>>(new Set([0]))
-  const [decided, setDecided] = useState<Record<string, 'accepted' | 'rejected'>>({})
+  const [checked, setChecked] = useState<Set<number>>(new Set(stall?.prepDone ?? []))
+  const [registering, setRegistering] = useState(false)
 
   const header = <ScreenHeader title="내 좌판" right="상인 모드" />
+
+  async function save(patch: Parameters<typeof updateMyStall>[1]) {
+    if (!stall) return
+    try {
+      await updateMyStall(stall.id, patch)
+    } catch (e) {
+      showNotice(friendlyError(e))
+    }
+  }
+
+  if (session.type === 'guest') {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        {header}
+        <main className="min-h-0 flex-1 overflow-y-auto bg-canvas px-4 pt-4 pb-6">
+          <EmptyCard title="로그인하면 내 좌판을 올릴 수 있어요" body="시장 상인이라면 쉬는 기간에 내 자리를 팝업에 빌려줄 수 있어요.">
+            <button type="button" onClick={onNeedLogin} className="mt-5 h-[46px] rounded-[12px] bg-brand px-6 text-[15px] font-bold text-white">
+              로그인하러 가기
+            </button>
+          </EmptyCard>
+        </main>
+      </div>
+    )
+  }
 
   if (!stall) {
     return (
@@ -118,13 +155,24 @@ export function MyStallScreen({ stall, requests }: { stall: MyStall | null; requ
           <EmptyCard title="등록된 좌판이 없어요" body="시장 상인이라면 내 좌판을 등록하고, 쉬는 기간에 팝업에 빌려줄 수 있어요.">
             <button
               type="button"
-              onClick={() => showNotice('좌판 등록은 ' + SOON)}
+              onClick={() => setRegistering(true)}
               className="mt-5 h-[46px] rounded-[12px] bg-brand px-6 text-[15px] font-bold text-white"
             >
               내 좌판 등록하기
             </button>
           </EmptyCard>
         </main>
+        {registering && (
+          <StallRegisterSheet
+            userId={session.userId}
+            onClose={() => setRegistering(false)}
+            onDone={() => {
+              setRegistering(false)
+              showNotice('내 좌판을 등록했어요')
+              onChanged()
+            }}
+          />
+        )}
         {notice}
       </div>
     )
@@ -163,12 +211,34 @@ export function MyStallScreen({ stall, requests }: { stall: MyStall | null; requ
                 {invalid ? '휴가 기간을 정해 주세요' : `${formatMD(parseDate(start))} ~ ${formatMD(parseDate(end))} 동안 내 자리를 팝업에 빌려줘요`}
               </p>
             </div>
-            <Toggle on={on} onChange={setOn} label="휴가 대여 모드" />
+            <Toggle
+              on={on}
+              onChange={(v) => {
+                setOn(v)
+                save({ vacationOn: v })
+                showNotice(v ? '휴가 대여 모드를 켰어요. 탐색에 내 좌판이 보여요' : '휴가 대여 모드를 껐어요')
+              }}
+              label="휴가 대여 모드"
+            />
           </div>
 
           <div className="mt-3 flex gap-2">
-            <DateBox label="휴가 시작" value={start} onChange={setStart} />
-            <DateBox label="복귀" value={end} onChange={setEnd} />
+            <DateBox
+              label="휴가 시작"
+              value={start}
+              onChange={(v) => {
+                setStart(v)
+                if (!end || v <= end) save({ start: v })
+              }}
+            />
+            <DateBox
+              label="복귀"
+              value={end}
+              onChange={(v) => {
+                setEnd(v)
+                if (!start || v >= start) save({ end: v })
+              }}
+            />
             <InfoBox label={`주 대여료`}>{formatPrice(stall.priceWeek)}</InfoBox>
           </div>
 
@@ -202,14 +272,13 @@ export function MyStallScreen({ stall, requests }: { stall: MyStall | null; requ
                     <input
                       type="checkbox"
                       checked={done}
-                      onChange={() =>
-                        setChecked((prev) => {
-                          const next = new Set(prev)
-                          if (next.has(i)) next.delete(i)
-                          else next.add(i)
-                          return next
-                        })
-                      }
+                      onChange={() => {
+                        const next = new Set(checked)
+                        if (next.has(i)) next.delete(i)
+                        else next.add(i)
+                        setChecked(next)
+                        save({ prepDone: [...next].sort() })
+                      }}
                       className="peer sr-only"
                     />
                     <span
@@ -233,7 +302,9 @@ export function MyStallScreen({ stall, requests }: { stall: MyStall | null; requ
         </section>
 
         <div className="mt-6 mb-3 flex items-center justify-between px-0.5">
-          <h2 className="text-[18px] font-bold text-ink">들어온 대여 요청 {requests.length}</h2>
+          <h2 className="text-[18px] font-bold text-ink">
+            들어온 대여 요청 {requests.filter((r) => r.status === 'requested').length}
+          </h2>
           <span className="text-[13px] text-sub">휴가 기간 기준</span>
         </div>
         {requests.length === 0 ? (
@@ -244,10 +315,15 @@ export function MyStallScreen({ stall, requests }: { stall: MyStall | null; requ
               <li key={r.id}>
                 <RequestCard
                   r={r}
-                  state={decided[r.id] ?? 'pending'}
-                  onDecide={(s) => {
-                    setDecided((prev) => ({ ...prev, [r.id]: s }))
-                    showNotice('지금은 이 화면에서만 바뀌어요. ' + SOON)
+                  state={r.status}
+                  onDecide={async (s) => {
+                    try {
+                      await decideRequest(r.id, s)
+                      showNotice(s === 'accepted' ? '수락했어요. 예약이 확정됐어요' : '거절했어요')
+                      onChanged()
+                    } catch (e) {
+                      showNotice(friendlyError(e))
+                    }
                   }}
                 />
               </li>

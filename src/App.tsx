@@ -1,7 +1,24 @@
 import { useCallback, useEffect, useState } from 'react'
+import { BookingSheet } from './components/BookingSheet'
 import { BottomNav, type Tab } from './components/BottomNav'
-import { fetchBookings, fetchMyStall, fetchProfile, fetchRegions, fetchRequests, fetchStalls } from './lib/api'
+import {
+  currentSession,
+  friendlyError,
+  getMyStall,
+  getProfile,
+  listLikes,
+  listMyBookings,
+  listRegions,
+  listRequests,
+  listStalls,
+  onAuthChange,
+  setLike,
+  signOut,
+  updateProfile,
+} from './lib/db'
 import { loadRole, loadSession, saveRole, saveSession } from './lib/session'
+import { isSupabaseReady } from './lib/supabase'
+import { useNotice } from './lib/useNotice'
 import { BookingScreen } from './screens/BookingScreen'
 import { ExploreScreen } from './screens/ExploreScreen'
 import { LoginScreen } from './screens/LoginScreen'
@@ -23,62 +40,142 @@ import type {
 } from './types'
 
 export default function App() {
-  // 앱을 켤 때마다 로딩 영상을 한 번 보여 줘요. 그동안 뒤에서 화면과 데이터를 준비해요.
+  // 앱을 켤 때마다 로딩 화면을 한 번 보여 줘요. 그동안 뒤에서 화면과 데이터를 준비해요.
   const [splash, setSplash] = useState(true)
   const hideSplash = useCallback(() => setSplash(false), [])
-  const [session, setSession] = useState<Session | null>(loadSession)
+  // 회원은 Supabase 로그인 상태를, 게스트는 이 기기에 저장한 상태를 써요
+  const [session, setSession] = useState<Session | null>(() => (isSupabaseReady ? null : loadSession()))
+  const [authChecked, setAuthChecked] = useState(!isSupabaseReady)
   const [role, setRole] = useState<Role>(loadRole)
   const [tab, setTab] = useState<Tab>('explore')
   const [unit, setUnit] = useState<PriceUnit>('week')
   const [region, setRegion] = useState<Region>('부산 전체')
-  const [liked, setLiked] = useState<Set<string>>(new Set())
+  const [notice, showNotice] = useNotice()
 
-  // 서버에서 받는 데이터. 좌판·지도는 시연용 예시, 예약·내 좌판·MY는 DB 연결 전이라 비어 있어요.
+  // 누구나 보는 데이터
   const [stalls, setStalls] = useState<Stall[]>([])
   const [sample, setSample] = useState(false)
   const [regions, setRegions] = useState<RegionSummary[]>([])
+  // 로그인한 사람의 데이터
+  const [liked, setLiked] = useState<Set<string>>(new Set())
   const [bookings, setBookings] = useState<Booking[]>([])
   const [myStall, setMyStall] = useState<MyStall | null>(null)
   const [requests, setRequests] = useState<RentalRequest[]>([])
   const [profile, setProfile] = useState<ProfileStats | null>(null)
+  const [opened, setOpened] = useState<Stall | null>(null) // 예약 요청 시트를 연 좌판
 
+  const userId = session?.type === 'member' ? session.userId : null
+
+  const loadPublic = useCallback(() => {
+    listStalls()
+      .then((r) => {
+        setStalls(r.stalls)
+        setSample(r.sample)
+      })
+      .catch((e) => showNotice(friendlyError(e)))
+    listRegions()
+      .then(setRegions)
+      .catch(() => {})
+  }, [showNotice])
+
+  const loadMine = useCallback(async () => {
+    if (!userId) return
+    try {
+      const [likes, mine, stall, prof] = await Promise.all([
+        listLikes(),
+        listMyBookings(userId),
+        getMyStall(userId),
+        getProfile(userId),
+      ])
+      setLiked(likes)
+      setBookings(mine)
+      setMyStall(stall)
+      setProfile(prof)
+      if (prof?.role) setRole(prof.role)
+      setRequests(stall ? await listRequests(stall.id) : [])
+    } catch (e) {
+      showNotice(friendlyError(e))
+    }
+  }, [userId, showNotice])
+
+  // 처음 켤 때: Supabase 로그인 상태 확인 + 로그인/로그아웃을 따라가요
   useEffect(() => {
-    fetchStalls().then((r) => {
-      setStalls(r.stalls)
-      setSample(r.sample)
+    if (!isSupabaseReady) return
+    currentSession().then((s) => {
+      setSession(s ?? loadSession())
+      setAuthChecked(true)
     })
-    fetchRegions().then(setRegions)
-    fetchBookings().then(setBookings)
-    fetchMyStall().then(setMyStall)
-    fetchRequests().then(setRequests)
-    fetchProfile().then(setProfile)
+    return onAuthChange((s) => {
+      if (s) setSession(s)
+      else setSession((prev) => (prev?.type === 'member' ? null : prev))
+    })
   }, [])
 
-  function login(s: Session | null) {
+  useEffect(() => {
+    loadPublic()
+  }, [loadPublic])
+
+  useEffect(() => {
+    loadMine()
+  }, [loadMine])
+
+  function enterAsGuest(s: Session) {
     saveSession(s)
     setSession(s)
     setTab('explore')
   }
 
+  async function logout() {
+    // 로그아웃하면 내 정보는 화면에서 바로 지워요
+    setLiked(new Set())
+    setBookings([])
+    setMyStall(null)
+    setRequests([])
+    setProfile(null)
+    saveSession(null)
+    if (session?.type === 'member') await signOut()
+    setSession(null)
+    setTab('explore')
+  }
+
+  function goLogin() {
+    setOpened(null)
+    logout()
+  }
+
   function changeRole(r: Role) {
     saveRole(r)
     setRole(r)
+    if (userId) updateProfile(userId, { role: r }).catch((e) => showNotice(friendlyError(e)))
   }
 
-  function toggleLike(id: string) {
+  async function toggleLike(id: string) {
+    if (!userId) {
+      showNotice('로그인하면 찜할 수 있어요')
+      return
+    }
+    const on = !liked.has(id)
     setLiked((prev) => {
       const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
+      if (on) next.add(id)
+      else next.delete(id)
       return next
     })
+    try {
+      await setLike(id, on)
+    } catch (e) {
+      showNotice(friendlyError(e))
+      loadMine()
+    }
   }
+
+  const ready = authChecked
 
   return (
     <div className="mx-auto flex h-full max-w-[480px] flex-col bg-white">
       {splash && <SplashScreen onDone={hideSplash} />}
-      {!session ? (
-        <LoginScreen onLogin={login} />
+      {!ready ? null : !session ? (
+        <LoginScreen onGuest={enterAsGuest} />
       ) : (
         <>
           {tab === 'explore' && (
@@ -91,12 +188,25 @@ export default function App() {
               onRegionChange={setRegion}
               liked={liked}
               onToggleLike={toggleLike}
+              onOpenStall={setOpened}
             />
           )}
           {tab === 'map' && <MapScreen regions={regions} unit={unit} onUnitChange={setUnit} />}
-          {tab === 'booking' && <BookingScreen bookings={bookings} />}
+          {tab === 'booking' && <BookingScreen bookings={bookings} loggedIn={Boolean(userId)} onChanged={loadMine} />}
           {/* 좌판 데이터가 도착하면 화면을 새로 그려서 휴가 날짜 등 입력칸을 채워요 */}
-          {tab === 'mystall' && <MyStallScreen key={myStall?.id ?? 'none'} stall={myStall} requests={requests} />}
+          {tab === 'mystall' && (
+            <MyStallScreen
+              key={myStall?.id ?? 'none'}
+              session={session}
+              stall={myStall}
+              requests={requests}
+              onChanged={() => {
+                loadMine()
+                loadPublic()
+              }}
+              onNeedLogin={goLogin}
+            />
+          )}
           {tab === 'my' && (
             <MyScreen
               session={session}
@@ -105,10 +215,25 @@ export default function App() {
               onRoleChange={changeRole}
               likedCount={liked.size}
               stallCount={myStall ? 1 : 0}
-              onLogout={() => login(null)}
+              onLogout={logout}
+              onProfileChanged={loadMine}
             />
           )}
           <BottomNav tab={tab} onChange={setTab} />
+          {opened && (
+            <BookingSheet
+              stall={opened}
+              session={session}
+              onClose={() => setOpened(null)}
+              onNeedLogin={goLogin}
+              onDone={() => {
+                setOpened(null)
+                showNotice('예약 요청을 보냈어요. 예약 탭에서 확인할 수 있어요')
+                loadMine()
+              }}
+            />
+          )}
+          {notice}
         </>
       )}
     </div>
