@@ -47,13 +47,13 @@ function ProfitReport({
     <section className="mt-4 rounded-[16px] border border-line p-4">
       {/* 핵심: 얼마를 벌 수 있나 */}
       <p className="text-[14px] font-bold text-sub">{n}일 예상 순수익</p>
-      {/* 기본 예상값 + 보수적 ~ 낙관적 예상 범위 */}
+      {/* 기본 예상값 + 예상 범위 위쪽 끝만 (아래쪽은 '최소 보장'처럼 읽혀서 적지 않아요) */}
       <p className="mt-1 flex flex-wrap items-baseline gap-x-2 leading-none">
         <span className={`text-[38px] font-black tracking-tight ${e.net < 0 ? 'text-brand' : 'text-ink'}`}>
           {Math.round(e.net / 10000)}만원
         </span>
         <span className="text-[14px] font-bold text-sub">
-          (예상 범위 {Math.round(e.netLow / 10000)}만 ~ {Math.round(e.netHigh / 10000)}만원)
+          (예상범위 ~ {Math.round(e.netHigh / 10000)}만원)
         </span>
       </p>
 
@@ -117,7 +117,7 @@ function ProfitReport({
             추천, 손실이면 대안 제시예요.
           </li>
           <li>
-            예상 범위는 손님 수를 10% 적게(보수적)~10% 많게(낙관적) 잡아 계산했고, 기본값에서 최대 ±15만원까지만 보여 줘요.
+            예상범위는 손님이 10% 더 많을 때(최대 +15만원)까지 계산한 값이에요. 실제 수익은 이보다 적을 수도 있어요.
           </li>
         </ol>
         <p className="mt-2">
