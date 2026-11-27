@@ -1,20 +1,26 @@
 import { useState } from 'react'
 import { CalendarIcon, ChevronDownIcon, SearchIcon } from '../components/Icons'
 import { StallCard } from '../components/StallCard'
-import { addDays, formatMD, unitLabel } from '../lib/rules'
-import type { PriceUnit, Region, Stall, StallKind } from '../types'
+import { CATEGORIES, periodDays, type Grade, type ProfitEstimate, type ProfitSettings } from '../lib/profit'
+import { formatMD, parseDate, unitLabel } from '../lib/rules'
+import type { PriceUnit, Region, Stall } from '../types'
 
 const REGIONS: Region[] = ['부울경 전체', '부산 전체', '울산 전체', '경남 전체']
-const KIND_TABS: { id: 'all' | StallKind; label: string }[] = [
-  { id: 'all', label: '전체' },
-  { id: 'vacation', label: '휴가 대여' },
-  { id: 'vacant', label: '공실' },
-]
-// 날짜 외 필터는 아직 틀만 있어요. 누르면 나중에 선택 시트가 열려요.
-const FILTER_CHIPS = ['크기', '가격', '전기·수도', '업종']
+type GradeTab = 'all' | Grade
+const GRADE_TABS: GradeTab[] = ['all', 'A', 'B', 'C', 'D']
+// 아직 동작하지 않는 필터 (디자인 자리만)
+const FILTER_CHIPS = ['크기', '가격', '전기·수도']
+
+export interface StallInsight {
+  estimate: ProfitEstimate | null // 내 조건으로 계산한 예상 수익·등급 (데이터 없으면 null)
+  passersby: number | null // 하루 평균 유동인구
+}
 
 export function ExploreScreen({
   stalls,
+  insights,
+  settings,
+  onOpenSettings,
   sample,
   unit,
   onUnitChange,
@@ -25,6 +31,9 @@ export function ExploreScreen({
   onOpenStall,
 }: {
   stalls: Stall[]
+  insights: Record<string, StallInsight>
+  settings: ProfitSettings
+  onOpenSettings: () => void
   sample: boolean
   unit: PriceUnit
   onUnitChange: (u: PriceUnit) => void
@@ -35,24 +44,32 @@ export function ExploreScreen({
   onOpenStall: (s: Stall) => void
 }) {
   const [query, setQuery] = useState('')
-  const [kind, setKind] = useState<'all' | StallKind>('all')
+  const [tab, setTab] = useState<GradeTab>('all')
   const [regionOpen, setRegionOpen] = useState(false)
-  // 날짜 선택기는 다음 단계. 지금은 오늘부터 2주로 보여 줘요 (최대 30일까지 선택 가능하게 만들 예정).
-  const [today] = useState(() => new Date())
-  const dateRange = `${formatMD(today)} ~ ${formatMD(addDays(today, 13))}`
+  const days = periodDays(settings.start, settings.end).length
+  const dateRange = `${formatMD(parseDate(settings.start))} ~ ${formatMD(parseDate(settings.end))}`
 
   const province = region === '부울경 전체' ? null : region.slice(0, 2)
-  const visible = stalls.filter((s) => {
+  const inRegion = stalls.filter((s) => {
     if (province && s.province && s.province !== province) return false
-    if (kind !== 'all' && s.kind !== kind) return false
     const q = query.trim()
     if (!q) return true
     return [s.market, s.district, s.spot, s.description].some((t) => t.includes(q))
   })
+  const gradeOf = (s: Stall) => insights[s.id]?.estimate?.grade
+  const roiOf = (s: Stall) => insights[s.id]?.estimate?.roi ?? -Infinity
+  const counts = { all: inRegion.length, A: 0, B: 0, C: 0, D: 0 } as Record<GradeTab, number>
+  for (const s of inRegion) {
+    const g = gradeOf(s)
+    if (g) counts[g]++
+  }
+  // 등급이 있는 좌판을 수익률 높은 순으로 먼저, 데이터가 없는 좌판은 뒤에
+  const visible = inRegion.filter((s) => tab === 'all' || gradeOf(s) === tab).sort((a, b) => roiOf(b) - roiOf(a))
+  const graded = inRegion.filter((s) => gradeOf(s)).length
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* 상단: 로고, 지역 선택, 검색, 필터, 종류 탭 */}
+      {/* 상단: 로고, 지역 선택, 검색, 내 조건, 등급 탭 */}
       <header className="shrink-0 border-b border-line bg-white px-4 pt-5 pb-7">
         <div className="flex items-center justify-between">
           <h1 className="flex items-baseline gap-2.5">
@@ -105,10 +122,19 @@ export function ExploreScreen({
         <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
           <button
             type="button"
+            onClick={onOpenSettings}
             className="flex h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[14.5px] font-bold text-white"
+            aria-label={`사용 기간 ${dateRange}, ${days}일. 눌러서 바꾸기`}
           >
             <CalendarIcon size={16} />
             {dateRange}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="h-[38px] shrink-0 rounded-full border-2 border-brand bg-brand-soft px-4 text-[14px] font-bold text-brand"
+          >
+            내 조건 · {CATEGORIES[settings.category].label} {settings.price.toLocaleString()}원
           </button>
           {FILTER_CHIPS.map((c) => (
             <button
@@ -121,19 +147,20 @@ export function ExploreScreen({
           ))}
         </div>
 
-        <div className="mt-4 flex rounded-[14px] bg-field p-1" role="tablist">
-          {KIND_TABS.map((t) => (
+        <div className="mt-4 flex rounded-[14px] bg-field p-1" role="tablist" aria-label="수익 등급">
+          {GRADE_TABS.map((t) => (
             <button
-              key={t.id}
+              key={t}
               type="button"
               role="tab"
-              aria-selected={kind === t.id}
-              onClick={() => setKind(t.id)}
+              aria-selected={tab === t}
+              onClick={() => setTab(t)}
               className={`h-[38px] flex-1 rounded-[11px] text-[15px] font-bold ${
-                kind === t.id ? 'bg-white text-ink shadow-sm' : 'text-sub'
+                tab === t ? 'bg-white text-ink shadow-sm' : 'text-sub'
               }`}
             >
-              {t.label}
+              {t === 'all' ? '전체' : t}
+              <span className="ml-1 text-[12px] font-medium opacity-70">{counts[t]}</span>
             </button>
           ))}
         </div>
@@ -143,29 +170,36 @@ export function ExploreScreen({
       <main className="min-h-0 flex-1 overflow-y-auto bg-canvas px-4 pt-6 pb-4">
         <div className="mb-3.5 flex items-center justify-between px-0.5">
           <p className="text-[14px] text-sub">
-            <b className="text-ink">{visible.length}개</b> 좌판 대여 가능
+            <b className="text-ink">{visible.length}개</b> 좌판 · 수익 높은 순
           </p>
-          <div className="flex items-center gap-3 text-[13px] text-sub">
-            <button
-              type="button"
-              onClick={() => onUnitChange(unit === 'week' ? 'day' : 'week')}
-              aria-label="가격 단위 바꾸기"
-            >
-              {unitLabel[unit]} 단위
-            </button>
-            <span>추천순</span>
-          </div>
+          <button
+            type="button"
+            onClick={() => onUnitChange(unit === 'week' ? 'day' : 'week')}
+            aria-label="가격 단위 바꾸기"
+            className="text-[13px] text-sub"
+          >
+            {unitLabel[unit]} 단위
+          </button>
         </div>
 
+        {tab === 'all' && graded < inRegion.length && (
+          <p className="mb-3 rounded-[12px] bg-field px-3.5 py-2.5 text-[12.5px] leading-relaxed text-body">
+            등급은 <b>유동인구 데이터가 있는 부산진구(부전·서면시장)</b> 좌판만 매겨요. 다른 지역은 데이터를 준비하고 있어요.
+          </p>
+        )}
         {sample && visible.length > 0 && (
           <p className="mb-3 rounded-[12px] bg-brand-soft px-3.5 py-2.5 text-[12.5px] text-body">
-            지금 보이는 좌판은 <b className="text-brand">시연용 예시</b>예요. 시장 이름은 실제지만 좌판·가격·기간은 예시 값이에요.
+            지금 보이는 좌판은 <b className="text-brand">시연용 예시</b>예요. 시장 이름과 유동인구는 실제, 좌판·가격은 예시 값이에요.
           </p>
         )}
         {visible.length === 0 ? (
           <div className="rounded-[18px] border border-line bg-white px-5 py-10 text-center">
-            <p className="text-[15px] font-bold text-ink">아직 등록된 좌판이 없어요</p>
-            <p className="mt-1.5 text-[13px] text-sub">상인분들이 빈 좌판을 올리면 여기에 보여요.</p>
+            <p className="text-[15px] font-bold text-ink">
+              {tab === 'all' ? '아직 등록된 좌판이 없어요' : `${tab}등급 좌판이 없어요`}
+            </p>
+            <p className="mt-1.5 text-[13px] text-sub">
+              {tab === 'all' ? '상인분들이 빈 좌판을 올리면 여기에 보여요.' : '내 조건(기간·객단가·원가율)을 바꾸면 등급이 달라져요.'}
+            </p>
           </div>
         ) : (
           <ul className="flex flex-col gap-3">
@@ -175,6 +209,8 @@ export function ExploreScreen({
                   stall={s}
                   unit={unit}
                   liked={liked.has(s.id)}
+                  estimate={insights[s.id]?.estimate ?? null}
+                  passersby={insights[s.id]?.passersby ?? null}
                   onToggleLike={() => onToggleLike(s.id)}
                   onOpen={() => onOpenStall(s)}
                 />

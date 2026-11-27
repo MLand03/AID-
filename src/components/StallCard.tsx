@@ -1,56 +1,51 @@
-import { formatMD, formatPrice, parseDate, unitLabel } from '../lib/rules'
+import { formatPeople, GRADE_COLOR, type ProfitEstimate } from '../lib/profit'
+import { formatPrice, unitLabel } from '../lib/rules'
 import type { PriceUnit, Stall } from '../types'
-import { HeartIcon, StoreIcon } from './Icons'
+import { HeartIcon } from './Icons'
 
-const KIND_LABEL = { vacation: '휴가 대여', vacant: '공실' } as const
-
-function periodText(s: Stall) {
-  if (s.kind === 'vacant' || !s.availableTo) return `상시 대여 (최소 ${s.minDays % 7 === 0 ? `${s.minDays / 7}주` : `${s.minDays}일`})`
-  return `${formatMD(parseDate(s.availableFrom))} ~ ${formatMD(parseDate(s.availableTo))} (상인 휴가)`
-}
-
+// 탐색 목록의 좌판 카드: 한눈에 보이게 [수익 등급 · 시장 이름 · 구 · 유동인구 · 가격]만 보여 줘요.
+// 자세한 정보(골목·번호, 설명, 기간, 전기·수도, 수익 계산)는 카드를 누르면 나오는 상세 시트에 있어요.
 export function StallCard({
   stall,
   unit,
   liked,
+  estimate,
+  passersby,
   onToggleLike,
   onOpen,
 }: {
   stall: Stall
   unit: PriceUnit
   liked: boolean
+  estimate: ProfitEstimate | null
+  passersby: number | null
   onToggleLike: () => void
   onOpen: () => void
 }) {
   const price = unit === 'week' ? stall.priceWeek : stall.priceDay
+  const grade = estimate?.grade
   return (
     <article
-      className="flex cursor-pointer gap-3 rounded-[18px] border border-line bg-white p-2.5 active:bg-canvas"
+      className="flex cursor-pointer gap-3.5 rounded-[18px] border border-line bg-white p-2.5 active:bg-canvas"
       onClick={onOpen}
       role="button"
       tabIndex={0}
-      aria-label={`${stall.market} ${stall.spot} 예약 요청`}
+      aria-label={`${stall.market} ${grade ? grade + '등급' : '등급 없음'} 상세 보기`}
       onKeyDown={(e) => {
         if (e.key === 'Enter') onOpen()
       }}
     >
       <div
-        className="relative flex h-[132px] w-[112px] shrink-0 items-center justify-center rounded-[14px]"
-        style={{ background: stall.thumbColor }}
+        className="flex size-[92px] shrink-0 flex-col items-center justify-center rounded-[14px] text-white"
+        style={{ background: grade ? GRADE_COLOR[grade] : '#b9b5ad' }}
       >
-        <span
-          className={`absolute top-2.5 left-2.5 rounded-full bg-white px-2 py-[3px] text-[12px] font-bold ${
-            stall.kind === 'vacation' ? 'text-brand' : 'text-ink'
-          }`}
-        >
-          {KIND_LABEL[stall.kind]}
-        </span>
-        <StoreIcon size={34} className="text-white" />
+        <span className="text-[38px] leading-none font-black">{grade ?? '–'}</span>
+        <span className="mt-1 text-[11.5px] font-bold opacity-90">{grade ? '등급' : '데이터 준비 중'}</span>
       </div>
 
-      <div className="min-w-0 flex-1 py-0.5 pr-1">
+      <div className="flex min-w-0 flex-1 flex-col py-1 pr-1">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="text-[16.5px] leading-tight font-bold text-ink">{stall.market}</h3>
+          <h3 className="text-[17px] leading-tight font-bold text-ink">{stall.market}</h3>
           <button
             type="button"
             onClick={(e) => {
@@ -64,21 +59,20 @@ export function StallCard({
             <HeartIcon size={22} fill={liked ? 'currentColor' : 'none'} />
           </button>
         </div>
-        <p className="mt-0.5 text-[12.5px] text-sub">{stall.district}</p>
-        <p className="mt-1.5 text-[14px] text-body">
-          {stall.spot} · 약 {stall.sizePyeong}평
+        <p className="mt-0.5 text-[13px] text-sub">{stall.district}</p>
+        <p className="mt-1.5 text-[13.5px] text-body">
+          {passersby != null ? (
+            <>
+              유동인구 하루 <b className="text-ink">약 {formatPeople(passersby)}</b>
+            </>
+          ) : (
+            <span className="text-faint">유동인구 데이터 준비 중</span>
+          )}
         </p>
-        <p className="mt-1 text-[13px] leading-snug text-sub">{stall.description}</p>
-        <p className="mt-1 text-[13px] text-sub">{periodText(stall)}</p>
-        <div className="mt-1.5 flex items-baseline justify-between">
-          <p>
-            <span className="text-[18px] font-extrabold text-ink">{formatPrice(price)}</span>
-            <span className="text-[13px] text-sub"> / {unitLabel[unit]}</span>
-          </p>
-          <p className="text-[12px] text-sub">
-            전기 {stall.electricity ? 'O' : 'X'} · 수도 {stall.water ? 'O' : 'X'}
-          </p>
-        </div>
+        <p className="mt-auto pt-1.5">
+          <span className="text-[18px] font-extrabold text-ink">{formatPrice(price)}</span>
+          <span className="text-[13px] text-sub"> / {unitLabel[unit]}</span>
+        </p>
       </div>
     </article>
   )

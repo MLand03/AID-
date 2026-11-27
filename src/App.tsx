@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BookingSheet } from './components/BookingSheet'
 import { NewPasswordSheet } from './components/NewPasswordSheet'
+import { ProfitSettingsSheet } from './components/ProfitSettingsSheet'
 import { BottomNav, type Tab } from './components/BottomNav'
 import {
   currentSession,
@@ -17,11 +18,13 @@ import {
   signOut,
   updateProfile,
 } from './lib/db'
+import { averagePassersby, estimateProfit, loadCrowd, type CrowdData, type ProfitSettings } from './lib/profit'
+import { loadProfitSettings, saveProfitSettings } from './lib/profitSettings'
 import { loadRole, loadSession, saveRole, saveSession } from './lib/session'
 import { isSupabaseReady, openedFromRecoveryLink } from './lib/supabase'
 import { useNotice } from './lib/useNotice'
 import { BookingScreen } from './screens/BookingScreen'
-import { ExploreScreen } from './screens/ExploreScreen'
+import { ExploreScreen, type StallInsight } from './screens/ExploreScreen'
 import { LoginScreen } from './screens/LoginScreen'
 import { MapScreen } from './screens/MapScreen'
 import { MyScreen } from './screens/MyScreen'
@@ -65,6 +68,28 @@ export default function App() {
   const [profile, setProfile] = useState<ProfileStats | null>(null)
   const [opened, setOpened] = useState<Stall | null>(null) // 예약 요청 시트를 연 좌판
   const [recovering, setRecovering] = useState(openedFromRecoveryLink) // 비밀번호 재설정 링크로 들어옴
+
+  // 수익 예측: 유동인구 데이터 + 팝업 운영자의 '내 조건' → 좌판마다 예상 순이익과 A~D 등급
+  const [crowd, setCrowd] = useState<CrowdData | null>(null)
+  const [profitSettings, setProfitSettings] = useState<ProfitSettings>(loadProfitSettings)
+  const [editingSettings, setEditingSettings] = useState(false)
+  useEffect(() => {
+    loadCrowd().then(setCrowd)
+  }, [])
+  const insights = useMemo(() => {
+    const out: Record<string, StallInsight> = {}
+    for (const s of stalls) {
+      out[s.id] = { estimate: estimateProfit(s, profitSettings, crowd), passersby: averagePassersby(s, crowd) }
+    }
+    return out
+  }, [stalls, profitSettings, crowd])
+  const crowdRange = crowd ? `${crowd.range.from} ~ ${crowd.range.to}` : ''
+
+  function saveSettings(s: ProfitSettings) {
+    saveProfitSettings(s)
+    setProfitSettings(s)
+    setEditingSettings(false)
+  }
 
   const userId = session?.type === 'member' ? session.userId : null
 
@@ -202,6 +227,9 @@ export default function App() {
           {tab === 'explore' && (
             <ExploreScreen
               stalls={stalls}
+              insights={insights}
+              settings={profitSettings}
+              onOpenSettings={() => setEditingSettings(true)}
               sample={sample}
               unit={unit}
               onUnitChange={setUnit}
@@ -245,6 +273,11 @@ export default function App() {
             <BookingSheet
               stall={opened}
               session={session}
+              settings={profitSettings}
+              estimate={insights[opened.id]?.estimate ?? null}
+              passersby={insights[opened.id]?.passersby ?? null}
+              crowdRange={crowdRange}
+              onEditSettings={() => setEditingSettings(true)}
               onClose={() => setOpened(null)}
               onNeedLogin={goLogin}
               onDone={() => {
@@ -253,6 +286,9 @@ export default function App() {
                 loadMine()
               }}
             />
+          )}
+          {editingSettings && (
+            <ProfitSettingsSheet value={profitSettings} onClose={() => setEditingSettings(false)} onSave={saveSettings} />
           )}
           {recovering && session.type === 'member' && (
             <NewPasswordSheet
