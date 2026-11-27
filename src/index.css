@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+/* 디자인 색 (보내 주신 화면 기준) */
+@theme {
+  --color-brand: #c2410c;
+  --color-ink: #1c1b1a;
+  --color-body: #3a3936;
+  --color-sub: #6f6c66;
+  --color-faint: #9b978f;
+  --color-line: #e8e5df;
+  --color-line-strong: #dcd8d0;
+  --color-field: #f0eee9;
+  --color-canvas: #f5f3ef;
+  --font-sans: "Noto Sans KR Variable", system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: #f5f3ef;
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 지도 출처 (i) 아이콘이 아래 안내 상자에 가리지 않게 올려요 */
+.maplibregl-ctrl-bottom-right {
+  bottom: 92px;
+}
