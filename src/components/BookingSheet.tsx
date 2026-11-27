@@ -6,6 +6,8 @@ import {
   formatPeople,
   formatWon,
   GRADE_COLOR,
+  GRADE_INK,
+  GRADE_LABEL,
   GRADE_CUTS,
   GRADE_TEXT,
   type ProfitEstimate,
@@ -47,20 +49,20 @@ function ProfitReport({
     <section className="mt-4 rounded-[16px] border border-line p-4">
       <div className="flex items-center gap-3">
         <div
-          className="flex size-[58px] shrink-0 flex-col items-center justify-center rounded-[14px] text-white"
-          style={{ background: GRADE_COLOR[e.grade] }}
+          className="flex size-[64px] shrink-0 items-center justify-center rounded-[14px] px-1 text-center"
+          style={{ background: GRADE_COLOR[e.grade], color: GRADE_INK[e.grade] }}
         >
-          <span className="text-[28px] leading-none font-black">{e.grade}</span>
-          <span className="text-[10.5px] font-bold">등급</span>
+          <span className="text-[15px] leading-[1.2] font-black break-keep">{GRADE_LABEL[e.grade]}</span>
         </div>
         <div className="min-w-0">
           <p className="text-[13px] text-sub">
-            {n}일 예상 순이익 · {GRADE_TEXT[e.grade]}
+            {n}일 예상 순이익
           </p>
           <p className={`text-[26px] font-black ${e.net < 0 ? 'text-brand' : 'text-ink'}`}>{formatWon(e.net)}</p>
           <p className="text-[12.5px] text-sub">
             범위 {formatWon(e.netLow)} ~ {formatWon(e.netHigh)} · 수익률 {Math.round(e.roi * 100)}%
           </p>
+          <p className="mt-0.5 text-[12.5px] font-bold text-[#1f5a33]">{GRADE_TEXT[e.grade]}</p>
         </div>
       </div>
 
@@ -85,7 +87,7 @@ function ProfitReport({
           <div key={b.w} className="flex flex-1 flex-col items-center gap-1">
             <div
               className="w-full rounded-t-[4px]"
-              style={{ height: `${Math.max((b.v / max) * 52, 3)}px`, background: b.v === max ? GRADE_COLOR[e.grade] : '#d9d5cd' }}
+              style={{ height: `${Math.max((b.v / max) * 52, 3)}px`, background: b.v === max ? '#2f8a4c' : '#d9d5cd' }}
               title={`${WEEKDAY[b.w]} ${formatPeople(b.v)}`}
             />
             <span className="text-[11px] text-sub">{WEEKDAY[b.w]}</span>
@@ -131,7 +133,8 @@ function ProfitReport({
             매출 = 구매 손님 × 객단가 {settings.price.toLocaleString()}원 → 대여료·재료비·기타비용을 빼서 순이익을 구해요.
           </li>
           <li>
-            수익률(순이익 ÷ 투자금)이 {GRADE_CUTS.A * 100}% 이상 A, {GRADE_CUTS.B * 100}% 이상 B, 0% 이상 C, 손실이면 D예요.
+            수익률(순이익 ÷ 투자금)이 {GRADE_CUTS.A * 100}% 이상이면 강력 추천, {GRADE_CUTS.B * 100}% 이상 추천, 0% 이상 조건부
+            추천, 손실이면 대안 제시예요.
           </li>
           <li>범위는 멈추는 비율을 절반(보수)~1.5배(낙관)로 바꿔 계산했어요.</li>
         </ol>
@@ -245,9 +248,9 @@ export function BookingSheet({
         </>
       ) : (
         <div className="mt-4 rounded-[16px] border border-line p-4 text-[13.5px] leading-relaxed text-sub">
-          <p className="font-bold text-ink">수익 등급 준비 중</p>
+          <p className="font-bold text-ink">추천 등급 준비 중</p>
           {passersby == null
-            ? '이 지역은 아직 유동인구 데이터가 없어서 예상 수익과 등급을 계산하지 않았어요. 지금은 부산진구(부전·서면시장)부터 제공해요.'
+            ? '이 지역은 아직 유동인구 데이터가 없어서 예상 수익과 추천 등급을 계산하지 않았어요. 지금은 부산진구(부전·서면시장)부터 제공해요.'
             : '내 조건의 기간이 1~30일이 아니에요. 내 조건을 다시 정해 주세요.'}
         </div>
       )}

@@ -1,7 +1,16 @@
 import { useState } from 'react'
 import { CalendarIcon, ChevronDownIcon, SearchIcon } from '../components/Icons'
 import { StallCard } from '../components/StallCard'
-import { CATEGORIES, periodDays, type Grade, type ProfitEstimate, type ProfitSettings } from '../lib/profit'
+import type { CSSProperties } from 'react'
+import {
+  CATEGORIES,
+  GRADE_TEXT_COLOR,
+  GRADE_LABEL,
+  periodDays,
+  type Grade,
+  type ProfitEstimate,
+  type ProfitSettings,
+} from '../lib/profit'
 import { formatMD, parseDate, unitLabel } from '../lib/rules'
 import type { PriceUnit, Region, Stall } from '../types'
 
@@ -147,22 +156,28 @@ export function ExploreScreen({
           ))}
         </div>
 
-        <div className="mt-4 flex rounded-[14px] bg-field p-1" role="tablist" aria-label="수익 등급">
-          {GRADE_TABS.map((t) => (
-            <button
-              key={t}
-              type="button"
-              role="tab"
-              aria-selected={tab === t}
-              onClick={() => setTab(t)}
-              className={`h-[38px] flex-1 rounded-[11px] text-[15px] font-bold ${
-                tab === t ? 'bg-white text-ink shadow-sm' : 'text-sub'
-              }`}
-            >
-              {t === 'all' ? '전체' : t}
-              <span className="ml-1 text-[12px] font-medium opacity-70">{counts[t]}</span>
-            </button>
-          ))}
+        {/* 추천 등급 탭: 배경은 원래대로(회색 바탕, 누르면 흰색), 글자색만 강력 추천(진한 녹색) → 대안 제시(연한 녹색)로 연해져요 */}
+        <div className="mt-4 flex gap-1 rounded-[14px] bg-field p-1" role="tablist" aria-label="추천 등급">
+          {GRADE_TABS.map((t) => {
+            const selected = tab === t
+            const style: CSSProperties | undefined = t === 'all' ? undefined : { color: GRADE_TEXT_COLOR[t] }
+            return (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setTab(t)}
+                className={`flex h-[48px] min-w-0 flex-col items-center justify-center rounded-[11px] px-0.5 leading-tight font-bold ${
+                  t === 'all' ? 'flex-[0.8]' : 'flex-1'
+                } ${selected ? 'bg-white shadow-sm' : ''} ${t === 'all' ? (selected ? 'text-ink' : 'text-sub') : ''}`}
+                style={style}
+              >
+                <span className="text-[12.5px] tracking-tight break-keep">{t === 'all' ? '전체' : GRADE_LABEL[t]}</span>
+                <span className="text-[11.5px] font-medium opacity-80">{counts[t]}</span>
+              </button>
+            )
+          })}
         </div>
       </header>
 
@@ -184,7 +199,7 @@ export function ExploreScreen({
 
         {tab === 'all' && graded < inRegion.length && (
           <p className="mb-3 rounded-[12px] bg-field px-3.5 py-2.5 text-[12.5px] leading-relaxed text-body">
-            등급은 <b>유동인구 데이터가 있는 부산진구(부전·서면시장)</b> 좌판만 매겨요. 다른 지역은 데이터를 준비하고 있어요.
+            추천 등급은 <b>유동인구 데이터가 있는 부산진구(부전·서면시장)</b> 좌판만 매겨요. 다른 지역은 데이터를 준비하고 있어요.
           </p>
         )}
         {sample && visible.length > 0 && (
@@ -195,10 +210,10 @@ export function ExploreScreen({
         {visible.length === 0 ? (
           <div className="rounded-[18px] border border-line bg-white px-5 py-10 text-center">
             <p className="text-[15px] font-bold text-ink">
-              {tab === 'all' ? '아직 등록된 좌판이 없어요' : `${tab}등급 좌판이 없어요`}
+              {tab === 'all' ? '아직 등록된 좌판이 없어요' : `'${GRADE_LABEL[tab]}' 좌판이 없어요`}
             </p>
             <p className="mt-1.5 text-[13px] text-sub">
-              {tab === 'all' ? '상인분들이 빈 좌판을 올리면 여기에 보여요.' : '내 조건(기간·객단가·원가율)을 바꾸면 등급이 달라져요.'}
+              {tab === 'all' ? '상인분들이 빈 좌판을 올리면 여기에 보여요.' : '내 조건(기간·객단가·원가율)을 바꾸면 추천 등급이 달라져요.'}
             </p>
           </div>
         ) : (
