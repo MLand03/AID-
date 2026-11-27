@@ -5,7 +5,7 @@ import { inputClass, primaryButton } from '../lib/styles'
 import { BottomSheet, Field } from './ui'
 
 // '내 조건' 시트: 팝업 운영자가 기간·업종·객단가·원가율·기타비용을 넣으면
-// 모든 좌판의 예상 순이익과 A~D 등급이 이 조건으로 다시 계산돼요.
+// 모든 좌판의 예상 순이익과 추천 등급(강력 추천~대안 제시)이 이 조건으로 다시 계산돼요.
 export function ProfitSettingsSheet({
   value,
   onClose,
@@ -44,7 +44,7 @@ export function ProfitSettingsSheet({
       <div className="flex flex-col gap-3.5">
         <p className="text-[13px] leading-relaxed text-sub">
           입력한 조건으로 좌판마다 <b className="text-ink">예상 순이익</b>을 계산하고, 투자 대비 수익률에 따라{' '}
-          <b className="text-ink">A~D 등급</b>을 매겨요.
+          <b className="text-ink">추천 등급</b>(강력 추천 · 추천 · 조건부 추천 · 대안 제시)을 매겨요.
         </p>
 
         <div className="flex gap-2">
@@ -91,7 +91,7 @@ export function ProfitSettingsSheet({
 
         {error && <p className="text-center text-[13px] text-brand">{error}</p>}
         <button type="button" onClick={save} className={primaryButton}>
-          이 조건으로 등급 매기기
+          이 조건으로 추천 등급 매기기
         </button>
       </div>
     </BottomSheet>

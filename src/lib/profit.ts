@@ -215,11 +215,19 @@ export function estimateProfit(stall: Stall, s: ProfitSettings, data: CrowdData 
   }
 }
 
+/** 화면에 보여 주는 추천 등급 이름 (안쪽 코드는 A~D 를 그대로 써요) */
+export const GRADE_LABEL: Record<Grade, string> = {
+  A: '강력 추천',
+  B: '추천',
+  C: '조건부 추천',
+  D: '대안 제시',
+}
+
 export const GRADE_TEXT: Record<Grade, string> = {
-  A: '투자 대비 높은 수익 기대',
-  B: '수익 기대',
-  C: '본전 근처, 조건 조정 추천',
-  D: '손실 예상',
+  A: '투자 대비 높은 수익을 기대할 수 있어요',
+  B: '수익을 기대할 수 있어요',
+  C: '본전 근처예요. 날짜·가격을 조정하면 좋아져요',
+  D: '손실이 예상돼요. 다른 좌판이나 조건을 추천해요',
 }
 
 /** 사람 수를 '1.2만 명' 처럼 */
@@ -237,10 +245,18 @@ export function formatWon(n: number) {
   return `${n < 0 ? '-' : ''}${text}만원`
 }
 
-/** 등급별 색 (카드·상세에서 같이 써요) */
+/** 등급별 색: 강력 추천(진한 녹색) → 대안 제시(연한 녹색)로 점점 연해져요 */
 export const GRADE_COLOR: Record<Grade, string> = {
-  A: '#1d8a3c',
-  B: '#2f6fb3',
-  C: '#c58a12',
-  D: '#c2410c',
+  A: '#14632f',
+  B: '#2f8a4c',
+  C: '#7dbf8e',
+  D: '#cfe7d5',
+}
+
+/** 등급 색 위에 올리는 글자색 (연한 녹색 위에는 진한 녹색 글자) */
+export const GRADE_INK: Record<Grade, string> = {
+  A: '#ffffff',
+  B: '#ffffff',
+  C: '#0f3d1e',
+  D: '#1f5a33',
 }

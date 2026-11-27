@@ -1,9 +1,9 @@
-import { formatPeople, GRADE_COLOR, type ProfitEstimate } from '../lib/profit'
+import { formatPeople, GRADE_COLOR, GRADE_INK, GRADE_LABEL, type ProfitEstimate } from '../lib/profit'
 import { formatPrice, unitLabel } from '../lib/rules'
 import type { PriceUnit, Stall } from '../types'
 import { HeartIcon } from './Icons'
 
-// 탐색 목록의 좌판 카드: 한눈에 보이게 [수익 등급 · 시장 이름 · 구 · 유동인구 · 가격]만 보여 줘요.
+// 탐색 목록의 좌판 카드: 한눈에 보이게 [추천 등급 · 시장 이름 · 구 · 유동인구 · 가격]만 보여 줘요.
 // 자세한 정보(골목·번호, 설명, 기간, 전기·수도, 수익 계산)는 카드를 누르면 나오는 상세 시트에 있어요.
 export function StallCard({
   stall,
@@ -30,17 +30,23 @@ export function StallCard({
       onClick={onOpen}
       role="button"
       tabIndex={0}
-      aria-label={`${stall.market} ${grade ? grade + '등급' : '등급 없음'} 상세 보기`}
+      aria-label={`${stall.market} ${grade ? GRADE_LABEL[grade] : '추천 등급 없음'} 상세 보기`}
       onKeyDown={(e) => {
         if (e.key === 'Enter') onOpen()
       }}
     >
       <div
-        className="flex size-[92px] shrink-0 flex-col items-center justify-center rounded-[14px] text-white"
-        style={{ background: grade ? GRADE_COLOR[grade] : '#b9b5ad' }}
+        className="flex size-[92px] shrink-0 flex-col items-center justify-center rounded-[14px] px-1.5 text-center"
+        style={{ background: grade ? GRADE_COLOR[grade] : '#e7e4de', color: grade ? GRADE_INK[grade] : '#8a867e' }}
       >
-        <span className="text-[38px] leading-none font-black">{grade ?? '–'}</span>
-        <span className="mt-1 text-[11.5px] font-bold opacity-90">{grade ? '등급' : '데이터 준비 중'}</span>
+        {grade ? (
+          <span className="text-[19px] leading-[1.2] font-black break-keep">{GRADE_LABEL[grade]}</span>
+        ) : (
+          <>
+            <span className="text-[26px] leading-none font-black">–</span>
+            <span className="mt-1 text-[11.5px] font-bold">데이터 준비 중</span>
+          </>
+        )}
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col py-1 pr-1">
