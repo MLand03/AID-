@@ -63,7 +63,7 @@ create table public.stalls (
   market text not null,
   district text not null, -- 예: 부산 중구
   region text not null, -- 지도에서 묶는 구역. 예: 부산진구
-  province text not null check (province in ('부산', '울산', '경남')),
+  province text not null check (province in ('충남', '부산', '울산', '경남')),
   spot text not null, -- 예: 야시장 골목 A-12
   size_pyeong numeric(4, 1) not null check (size_pyeong > 0),
   description text not null default '',

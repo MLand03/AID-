@@ -2,19 +2,20 @@
 // 좌판기 수익 예측 엔진 (MVP)
 //
 // 리테일 공식: 매출 = 방문객 × 구매 전환율 × 객단가
-// 우리는 '방문객' 앞에 공공 유동인구 데이터를 붙여서, 좌판 위치마다·요일마다 다르게 계산해요.
+// '방문객'에 시장별·요일별 실제 방문객 데이터를 넣어서, 시장마다·요일마다 다르게 계산해요.
 //
-//   ① 지나가는 사람  P = Σ(영업시간 h) c(요일, h) × 60 ÷ T
-//   ② 멈추는 사람    V = P × α
-//   ③ 사는 사람      B = min( V × β ÷ (1 + 0.2n), 하루 최대 판매량 )
-//   ④ 하루 매출      S = B × 객단가
-//   ⑤ 하루 순이익    S × (1 − 원가율) − 하루 대여료 − 하루 기타비용
-//   ⑥ 총 순이익      예약 기간의 하루 순이익 합
-//   ⑦ ROI           총 순이익 ÷ (총 대여료 + 총 재료비 + 총 기타비용)
-//   ⑧ 등급           A ≥ 80%, B ≥ 30%, C ≥ 0%, D < 0%
+//   ① 좌판 앞을 지나가는 사람  P = 시장 방문객(요일) × 좌판 위치 계수 L
+//   ② 멈추는 사람            V = P × α
+//   ③ 사는 사람              B = min( V × β ÷ (1 + 0.2n), 하루 최대 판매량 )
+//   ④ 하루 매출              S = B × 객단가
+//   ⑤ 하루 순이익            S × (1 − 원가율) − 하루 대여료 − 하루 기타비용
+//   ⑥ 총 순이익              예약 기간의 하루 순이익 합
+//   ⑦ ROI                   총 순이익 ÷ (총 대여료 + 총 재료비 + 총 기타비용)
+//   ⑧ 등급                   A ≥ 80%, B ≥ 30%, C ≥ 0%, D < 0%
 //
-// c(요일, h): 좌판 반경 50m 안 격자들의 '1분간 유동인구' 합 (최근 2주, 같은 요일·시각 평균)
-// 데이터: 부산진구 S-서비스 유동인구분석 → tools/fetch-crowd.mjs 가 public/data/crowd-busanjin.json 으로 저장
+// 방문객 데이터: 홍성군 시장별 방문객 수 (2019년 365일) → tools/build-visitors.py 가
+//               public/data/visitors-hongseong.json 으로 저장 (시장마다 요일별 평균)
+// 좌판 위치 계수 L: 입구·코너 1.2 / 중앙·일반 1.0 / 안쪽 골목 0.7 (좌판 위치 이름으로 정해요)
 // α·β 등은 처음엔 가정값이고, 팝업이 끝난 뒤 실제 손님 수로 보정할 값이에요.
 // ─────────────────────────────────────────────────────────────
 import { addDays, parseDate, toYMD } from './rules'
@@ -22,13 +23,12 @@ import type { Stall } from '../types'
 
 /** 모든 가정값을 한곳에 모았어요. 발표·보정 때 여기만 바꾸면 돼요. */
 export const ASSUMPTIONS = {
-  radiusM: 50, // 좌판 주변 몇 m 안의 유동인구를 볼지
-  dwellMin: 5, // 한 사람이 그 구역에 머무는 평균 시간(분) → 1분 인원을 통행량으로 바꿀 때 씀
-  stopRate: 0.01, // α: 지나가는 사람 중 좌판 앞에 멈추는 비율
+  stopRate: 0.01, // α: 좌판 앞을 지나가는 사람 중 멈추는 비율
   competitionPenalty: 0.2, // 같은 업종 가게 1곳마다 줄어드는 정도
   maxSalesPerHour: 30, // 혼자 1시간에 팔 수 있는 최대 개수
   rangeLow: 0.5, // 보수적: α × 0.5
   rangeHigh: 1.5, // 낙관적: α × 1.5
+  location: { entrance: 1.2, normal: 1.0, inner: 0.7 }, // 좌판 위치 계수 L
 }
 
 export const GRADE_CUTS = { A: 0.8, B: 0.3, C: 0 } as const
@@ -67,57 +67,39 @@ export function defaultSettings(today = new Date()): ProfitSettings {
   }
 }
 
-// ── 유동인구 데이터 ──────────────────────────────────────
+// ── 시장 방문객 데이터 ──────────────────────────────────────
 
 export interface CrowdData {
   source: string
-  range: { from: string; to: string }
-  hours: number[]
-  grids: Record<string, { lng: number; lat: number }>
-  profile: Record<string, number[][]> // 격자 → [요일 0~6][시각]
+  note?: string
+  year: number
+  markets: Record<string, { mean: number; byWeekday: number[]; min: number; max: number }> // byWeekday: 0=일 ~ 6=토
 }
 
 let crowdPromise: Promise<CrowdData | null> | null = null
 
 export function loadCrowd(): Promise<CrowdData | null> {
-  crowdPromise ??= fetch('/data/crowd-busanjin.json')
+  crowdPromise ??= fetch('/data/visitors-hongseong.json')
     .then((r) => (r.ok ? (r.json() as Promise<CrowdData>) : null))
     .catch(() => null)
   return crowdPromise
 }
 
-/** 이 좌판이 유동인구 데이터가 있는 지역인지 (지금은 부산진구만) */
-export function hasCrowdData(stall: Pick<Stall, 'district'>) {
-  return stall.district.includes('부산진구')
+/** 시장의 요일별 평균 방문객 (0=일 ~ 6=토). 데이터에 없는 시장이면 null */
+export function marketVisitors(stall: Pick<Stall, 'market'>, data: CrowdData | null): number[] | null {
+  return data?.markets[stall.market]?.byWeekday ?? null
 }
 
-function distanceM(lng1: number, lat1: number, lng2: number, lat2: number) {
-  const dx = (lng1 - lng2) * Math.cos((lat1 * Math.PI) / 180) * 111320
-  const dy = (lat1 - lat2) * 110540
-  return Math.hypot(dx, dy)
+/** 좌판 위치 이름으로 정하는 위치 계수 L (입구·코너는 더 많이, 안쪽 골목은 덜 지나가요) */
+export function locationFactor(spot: string): number {
+  if (/입구|코너|항구 앞|정문/.test(spot)) return ASSUMPTIONS.location.entrance
+  if (/안쪽|골목 끝|뒤편|구석/.test(spot)) return ASSUMPTIONS.location.inner
+  return ASSUMPTIONS.location.normal
 }
 
-/** 좌판 주변의 요일별 '1분 인원 하루 합' (영업시간 각 시각 값을 더한 것). 데이터가 없으면 null */
-export function crowdIndexByWeekday(stall: Stall, data: CrowdData | null): number[] | null {
-  if (!data || !hasCrowdData(stall)) return null
-  const near = Object.entries(data.grids)
-    .filter(([, g]) => distanceM(g.lng, g.lat, stall.lng, stall.lat) <= ASSUMPTIONS.radiusM)
-    .map(([id]) => id)
-  return [0, 1, 2, 3, 4, 5, 6].map((wd) =>
-    near.reduce((sum, id) => sum + (data.profile[id]?.[wd] ?? []).reduce((a, b) => a + b, 0), 0),
-  )
-}
-
-/** 하루에 좌판 앞을 지나가는 사람 (① P) */
-export function passersbyFromIndex(index: number) {
-  return (index * 60) / ASSUMPTIONS.dwellMin
-}
-
-/** 카드에 보여 줄 하루 평균 유동인구 */
+/** 카드에 보여 줄 하루 평균 유동인구 (시장 1년 평균 방문객) */
 export function averagePassersby(stall: Stall, data: CrowdData | null): number | null {
-  const idx = crowdIndexByWeekday(stall, data)
-  if (!idx) return null
-  return passersbyFromIndex(idx.reduce((a, b) => a + b, 0) / 7)
+  return data?.markets[stall.market]?.mean ?? null
 }
 
 // ── 수익 계산 ────────────────────────────────────────────
@@ -141,6 +123,8 @@ export interface ProfitEstimate {
   invest: number // 총 투자금 (대여료 + 재료비 + 기타비용)
   rentTotal: number
   days: DayEstimate[]
+  marketVisitors: number[] // 시장 요일별 평균 방문객 (0=일 ~ 6=토, 엑셀 값 그대로)
+  location: number // 좌판 위치 계수 L
   avgPassersby: number
   avgBuyers: number
   breakEvenBuyers: number // 하루 몇 명이 사면 본전인지
@@ -167,7 +151,7 @@ export function rentFor(stall: Pick<Stall, 'priceDay' | 'priceWeek'>, days: numb
   return { total: days * stall.priceDay, unit: 'day' as const }
 }
 
-function run(stall: Stall, s: ProfitSettings, index: number[], dates: string[], stopRate: number) {
+function run(stall: Stall, s: ProfitSettings, visitors: number[], dates: string[], stopRate: number) {
   const n = dates.length
   const rent = rentFor(stall, n)
   const rentDay = rent.total / n
@@ -176,7 +160,7 @@ function run(stall: Stall, s: ProfitSettings, index: number[], dates: string[], 
   const competitors = 0 // 같은 업종 가게 수 (데이터 연결 전이라 0)
   const days: DayEstimate[] = dates.map((date) => {
     const weekday = parseDate(date).getDay()
-    const passersby = passersbyFromIndex(index[weekday])
+    const passersby = visitors[weekday] * locationFactor(stall.spot)
     const buyers = Math.min(
       (passersby * stopRate * buyRate) / (1 + ASSUMPTIONS.competitionPenalty * competitors),
       cap,
@@ -193,12 +177,12 @@ function run(stall: Stall, s: ProfitSettings, index: number[], dates: string[], 
 
 /** 좌판 하나의 예상 수익과 등급. 데이터가 없거나 기간이 1~30일이 아니면 null */
 export function estimateProfit(stall: Stall, s: ProfitSettings, data: CrowdData | null): ProfitEstimate | null {
-  const index = crowdIndexByWeekday(stall, data)
+  const visitors = marketVisitors(stall, data)
   const dates = periodDays(s.start, s.end)
-  if (!index || dates.length < 1 || dates.length > 30) return null
-  const base = run(stall, s, index, dates, ASSUMPTIONS.stopRate)
-  const low = run(stall, s, index, dates, ASSUMPTIONS.stopRate * ASSUMPTIONS.rangeLow)
-  const high = run(stall, s, index, dates, ASSUMPTIONS.stopRate * ASSUMPTIONS.rangeHigh)
+  if (!visitors || dates.length < 1 || dates.length > 30) return null
+  const base = run(stall, s, visitors, dates, ASSUMPTIONS.stopRate)
+  const low = run(stall, s, visitors, dates, ASSUMPTIONS.stopRate * ASSUMPTIONS.rangeLow)
+  const high = run(stall, s, visitors, dates, ASSUMPTIONS.stopRate * ASSUMPTIONS.rangeHigh)
   const roi = base.invest > 0 ? base.net / base.invest : 0
   const n = dates.length
   const margin = s.price * (1 - s.costRate)
@@ -213,6 +197,8 @@ export function estimateProfit(stall: Stall, s: ProfitSettings, data: CrowdData 
     rentTotal: base.rent.total,
     rentUnit: base.rent.unit,
     days: base.days,
+    marketVisitors: visitors,
+    location: locationFactor(stall.spot),
     avgPassersby: base.days.reduce((a, d) => a + d.passersby, 0) / n,
     avgBuyers: base.days.reduce((a, d) => a + d.buyers, 0) / n,
     breakEvenBuyers: margin > 0 ? Math.ceil((base.rent.total / n + s.extraPerDay) / margin) : Infinity,

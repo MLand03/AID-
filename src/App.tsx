@@ -63,7 +63,7 @@ export default function App() {
   const [role, setRole] = useState<Role>(loadRole)
   const [tab, setTab] = useState<Tab>('explore')
   const [unit, setUnit] = useState<PriceUnit>('week')
-  const [region, setRegion] = useState<Region>('부산 전체')
+  const [region, setRegion] = useState<Region>('전체 지역')
   const [notice, showNotice] = useNotice()
 
   // 누구나 보는 데이터
@@ -95,7 +95,7 @@ export default function App() {
     }
     return out
   }, [stalls, profitSettings, crowd])
-  const crowdRange = crowd ? `${crowd.range.from} ~ ${crowd.range.to}` : ''
+  const crowdRange = crowd ? crowd.source : ''
 
   /** 내 상품 정보 저장: 이 기기 + (회원이면) 서버 프로필. 저장하면 모든 좌판 추천 등급이 다시 계산돼요 */
   async function saveSettings(s: ProfitSettings) {

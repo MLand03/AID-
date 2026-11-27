@@ -39,9 +39,8 @@ function ProfitReport({
   onEditSettings: () => void
 }) {
   const n = e.days.length
-  const byWeekday = new Map<number, number>()
-  for (const d of e.days) byWeekday.set(d.weekday, d.passersby)
-  const bars = [1, 2, 3, 4, 5, 6, 0].filter((w) => byWeekday.has(w)).map((w) => ({ w, v: byWeekday.get(w)! }))
+  // 요일별 시장 방문객 (홍성군 시장별 방문객 2019년 요일 평균, 엑셀 값 그대로) - 월~일 순서
+  const bars = [1, 2, 3, 4, 5, 6, 0].map((w) => ({ w, v: e.marketVisitors[w] }))
   const max = Math.max(...bars.map((b) => b.v), 1)
   const material = e.sales * settings.costRate
   const extra = settings.extraPerDay * n
@@ -56,7 +55,7 @@ function ProfitReport({
 
       <div className="mt-4 grid grid-cols-3 gap-2 text-center">
         <div className="rounded-[12px] bg-canvas px-2 py-2.5">
-          <p className="text-[11.5px] text-sub">하루 유동인구</p>
+          <p className="text-[11.5px] text-sub">좌판 앞 하루 인원</p>
           <p className="mt-0.5 text-[15px] font-bold text-ink">{formatPeople(e.avgPassersby)}</p>
         </div>
         <div className="rounded-[12px] bg-canvas px-2 py-2.5">
@@ -69,10 +68,11 @@ function ProfitReport({
         </div>
       </div>
 
-      <p className="mt-4 text-[13px] font-bold text-body">요일별 유동인구</p>
-      <div className="mt-2 flex h-[72px] items-end gap-1.5">
+      <p className="mt-4 text-[13px] font-bold text-body">요일별 시장 방문객 (2019년 평균)</p>
+      <div className="mt-2 flex h-[92px] items-end gap-1.5">
         {bars.map((b) => (
           <div key={b.w} className="flex flex-1 flex-col items-center gap-1">
+            <span className="text-[10px] text-sub">{(b.v / 1000).toFixed(1)}천</span>
             <div
               className="w-full rounded-t-[4px]"
               style={{ height: `${Math.max((b.v / max) * 52, 3)}px`, background: b.v === max ? '#2f8a4c' : '#d9d5cd' }}
@@ -110,8 +110,9 @@ function ProfitReport({
         <summary className="cursor-pointer font-bold text-body">어떻게 계산했나요?</summary>
         <ol className="mt-2 list-decimal space-y-1 pl-4">
           <li>
-            좌판 반경 {ASSUMPTIONS.radiusM}m의 <b>1분간 유동인구</b>를 요일·시간별로 모아 하루 통행량으로 바꿔요 (평균 체류{' '}
-            {ASSUMPTIONS.dwellMin}분 가정).
+            이 시장의 <b>요일별 평균 방문객</b>(2019년 365일)에 좌판 위치 계수 <b>{e.location}</b>
+            (입구·코너 {ASSUMPTIONS.location.entrance} / 일반 {ASSUMPTIONS.location.normal} / 안쪽 {ASSUMPTIONS.location.inner})를
+            곱해 좌판 앞을 지나가는 사람을 구해요.
           </li>
           <li>
             지나가는 사람의 <b>{ASSUMPTIONS.stopRate * 100}%</b>가 멈추고, 그중{' '}
@@ -129,7 +130,7 @@ function ProfitReport({
           </li>
         </ol>
         <p className="mt-2">
-          데이터: 부산진구 S-서비스 유동인구분석 ({crowdRange}). 멈춤·구매 비율은 가정값이라, 팝업이 끝난 뒤 실제 손님 수로 계속 보정해요.
+          데이터: {crowdRange}. 멈춤·구매 비율은 가정값이라, 팝업이 끝난 뒤 실제 손님 수로 계속 보정해요.
         </p>
       </details>
 
@@ -271,7 +272,7 @@ export function BookingSheet({
         <div className="mt-4 rounded-[16px] border border-line p-4 text-[13.5px] leading-relaxed text-sub">
           <p className="font-bold text-ink">예상 순수익 준비 중</p>
           {passersby == null
-            ? '이 지역은 아직 유동인구 데이터가 없어서 예상 순수익과 추천 등급을 계산하지 않았어요. 지금은 부산진구(부전·서면시장)부터 제공해요.'
+            ? '이 시장은 아직 방문객 데이터가 없어서 예상 순수익과 추천 등급을 계산하지 않았어요. 지금은 홍성군 8개 시장부터 제공해요.'
             : '내 상품 정보의 운영 기간이 1~30일이 아니에요. 다시 정해 주세요.'}
         </div>
       )}

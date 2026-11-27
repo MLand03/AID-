@@ -10,7 +10,7 @@ import {
 import { formatMD, parseDate, unitLabel } from '../lib/rules'
 import type { PriceUnit, Region, Stall } from '../types'
 
-const REGIONS: Region[] = ['부울경 전체', '부산 전체', '울산 전체', '경남 전체']
+const REGIONS: Region[] = ['전체 지역', '충남 전체', '부울경 전체', '부산 전체', '울산 전체', '경남 전체']
 // 아직 동작하지 않는 필터 (디자인 자리만)
 const FILTER_CHIPS = ['크기', '가격', '전기·수도']
 
@@ -51,8 +51,10 @@ export function ExploreScreen({
   const days = periodDays(settings.start, settings.end).length
   const dateRange = `${formatMD(parseDate(settings.start))} ~ ${formatMD(parseDate(settings.end))}`
 
-  const province = region === '부울경 전체' ? null : region.slice(0, 2)
+  // '전체 지역'은 거르지 않고, '부울경 전체'는 부산·울산·경남만, 나머지는 그 도(시)만 보여 줘요
+  const province = region === '전체 지역' || region === '부울경 전체' ? null : region.slice(0, 2)
   const inRegion = stalls.filter((s) => {
+    if (region === '부울경 전체' && s.province === '충남') return false
     if (province && s.province && s.province !== province) return false
     const q = query.trim()
     if (!q) return true
@@ -164,12 +166,12 @@ export function ExploreScreen({
 
         {graded < inRegion.length && (
           <p className="mb-3 rounded-[12px] bg-field px-3.5 py-2.5 text-[12.5px] leading-relaxed text-body">
-            추천 등급은 <b>유동인구 데이터가 있는 부산진구(부전·서면시장)</b> 좌판만 매겨요. 다른 지역은 데이터를 준비하고 있어요.
+            추천 등급은 <b>방문객 데이터가 있는 홍성군 8개 시장</b> 좌판만 매겨요. 다른 시장은 데이터를 준비하고 있어요.
           </p>
         )}
         {sample && visible.length > 0 && (
           <p className="mb-3 rounded-[12px] bg-brand-soft px-3.5 py-2.5 text-[12.5px] text-body">
-            지금 보이는 좌판은 <b className="text-brand">시연용 예시</b>예요. 시장 이름과 유동인구는 실제, 좌판·가격은 예시 값이에요.
+            지금 보이는 좌판은 <b className="text-brand">시연용 예시</b>예요. 시장 이름과 방문객 수(2019년)는 실제, 좌판·가격·사진은 예시예요.
           </p>
         )}
         {visible.length === 0 ? (
