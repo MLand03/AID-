@@ -110,6 +110,7 @@ function toMyStall(r: Row): MyStall {
     priceWeek: num(r.price_week),
     priceDay: num(r.price_day),
     vacation: { on: Boolean(r.vacation_on), start: from, end: ymd(r.available_to) ?? toYMD(addDays(parseDate(from), 27)) },
+    minDays: num(r.min_days) || 1,
     prepDone: Array.isArray(r.prep_done) ? (r.prep_done as number[]) : [],
   }
 }
@@ -156,11 +157,12 @@ export async function currentSession(): Promise<Session | null> {
   return u ? { type: 'member', userId: u.id, email: u.email ?? '' } : null
 }
 
-export function onAuthChange(cb: (s: Session | null) => void) {
+/** 로그인 상태가 바뀔 때. recovery 는 비밀번호 재설정 메일의 링크로 들어온 경우예요 */
+export function onAuthChange(cb: (s: Session | null, recovery: boolean) => void) {
   if (!supabase) return () => {}
-  const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+  const { data } = supabase.auth.onAuthStateChange((event, session) => {
     const u = session?.user
-    cb(u ? { type: 'member', userId: u.id, email: u.email ?? '' } : null)
+    cb(u ? { type: 'member', userId: u.id, email: u.email ?? '' } : null, event === 'PASSWORD_RECOVERY')
   })
   return () => data.subscription.unsubscribe()
 }
@@ -179,6 +181,11 @@ export async function signUp(email: string, password: string, name: string): Pro
 
 export async function signOut() {
   if (supabase) await supabase.auth.signOut()
+}
+
+export async function updatePassword(password: string) {
+  if (!supabase) throw new Error(NEED_SERVER)
+  must(await supabase.auth.updateUser({ password }))
 }
 
 export async function sendPasswordReset(email: string) {

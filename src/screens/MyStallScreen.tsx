@@ -204,111 +204,129 @@ export function MyStallScreen({
             </div>
           </div>
 
-          <div className="mt-4 flex items-center gap-3 rounded-[14px] bg-brand-soft px-3.5 py-3.5">
-            <div className="min-w-0 flex-1">
-              <p className="text-[16px] font-bold text-ink">휴가 대여 모드</p>
-              <p className="mt-0.5 text-[13px] tracking-tight text-body">
-                {invalid ? '휴가 기간을 정해 주세요' : `${formatMD(parseDate(start))} ~ ${formatMD(parseDate(end))} 동안 내 자리를 팝업에 빌려줘요`}
+          {stall.kind === 'vacant' ? (
+            <>
+              {/* 공실: 상인이 쉬는 기간이 아니라 상시로 비어 있는 자리라서 휴가 모드·기간이 없어요 */}
+              <div className="mt-4 rounded-[14px] bg-brand-soft px-3.5 py-3.5">
+                <p className="text-[16px] font-bold text-ink">공실 대여 중</p>
+                <p className="mt-0.5 text-[13px] tracking-tight text-body">
+                  {formatMDW(stall.vacation.start)}부터 상시 대여 · 최소 {stall.minDays}일 · 한 번에 최대 {MAX_USE_DAYS}일
+                </p>
+              </div>
+              <div className="mt-3 flex gap-2">
+                <InfoBox label="하루 대여료">{formatPrice(stall.priceDay)}</InfoBox>
+                <InfoBox label="주 대여료">{formatPrice(stall.priceWeek)}</InfoBox>
+              </div>
+            </>
+          ) : (
+            <>
+            <div className="mt-4 flex items-center gap-3 rounded-[14px] bg-brand-soft px-3.5 py-3.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-[16px] font-bold text-ink">휴가 대여 모드</p>
+                <p className="mt-0.5 text-[13px] tracking-tight text-body">
+                  {invalid ? '휴가 기간을 정해 주세요' : `${formatMD(parseDate(start))} ~ ${formatMD(parseDate(end))} 동안 내 자리를 팝업에 빌려줘요`}
+                </p>
+              </div>
+              <Toggle
+                on={on}
+                onChange={(v) => {
+                  setOn(v)
+                  save({ vacationOn: v })
+                  showNotice(v ? '휴가 대여 모드를 켰어요. 탐색에 내 좌판이 보여요' : '휴가 대여 모드를 껐어요')
+                }}
+                label="휴가 대여 모드"
+              />
+            </div>
+
+            <div className="mt-3 flex gap-2">
+              <DateBox
+                label="휴가 시작"
+                value={start}
+                onChange={(v) => {
+                  setStart(v)
+                  if (!end || v <= end) save({ start: v })
+                }}
+              />
+              <DateBox
+                label="복귀"
+                value={end}
+                onChange={(v) => {
+                  setEnd(v)
+                  if (!start || v >= start) save({ end: v })
+                }}
+              />
+              <InfoBox label={`주 대여료`}>{formatPrice(stall.priceWeek)}</InfoBox>
+            </div>
+
+            {tooLong && (
+              <p className="mt-2 text-[13px] text-brand">
+                한 번에 최대 {MAX_USE_DAYS}일까지 빌려줄 수 있어요. 기간을 나눠서 올려 주세요.
+              </p>
+            )}
+
+            <div className="mt-3 flex items-center justify-between rounded-[14px] bg-night px-4 py-4 text-white">
+              <div>
+                <p className="text-[13.5px] text-white/80">
+                  {invalid ? '휴가 기간을 정하면 예상 수입이 보여요' : `${periodLabel} 모두 대여되면 예상 수입`}
+                </p>
+                <p className="mt-1 text-[24px] font-black">{invalid || tooLong ? '-' : formatPrice(income)}</p>
+              </div>
+              <p className="text-right text-[13.5px] leading-snug text-white/85">
+                자릿세 빼고도
+                <br />
+                휴가비가 남아요
               </p>
             </div>
-            <Toggle
-              on={on}
-              onChange={(v) => {
-                setOn(v)
-                save({ vacationOn: v })
-                showNotice(v ? '휴가 대여 모드를 켰어요. 탐색에 내 좌판이 보여요' : '휴가 대여 모드를 껐어요')
-              }}
-              label="휴가 대여 모드"
-            />
-          </div>
 
-          <div className="mt-3 flex gap-2">
-            <DateBox
-              label="휴가 시작"
-              value={start}
-              onChange={(v) => {
-                setStart(v)
-                if (!end || v <= end) save({ start: v })
-              }}
-            />
-            <DateBox
-              label="복귀"
-              value={end}
-              onChange={(v) => {
-                setEnd(v)
-                if (!start || v >= start) save({ end: v })
-              }}
-            />
-            <InfoBox label={`주 대여료`}>{formatPrice(stall.priceWeek)}</InfoBox>
-          </div>
-
-          {tooLong && (
-            <p className="mt-2 text-[13px] text-brand">
-              한 번에 최대 {MAX_USE_DAYS}일까지 빌려줄 수 있어요. 기간을 나눠서 올려 주세요.
-            </p>
+            <h3 className="mt-5 text-[15px] font-bold text-ink">휴가 전 준비</h3>
+            <ul className="mt-1">
+              {CHECKLIST.map((item, i) => {
+                const done = checked.has(i)
+                return (
+                  <li key={item}>
+                    <label className="flex cursor-pointer items-center gap-3 py-3">
+                      <input
+                        type="checkbox"
+                        checked={done}
+                        onChange={() => {
+                          const next = new Set(checked)
+                          if (next.has(i)) next.delete(i)
+                          else next.add(i)
+                          setChecked(next)
+                          save({ prepDone: [...next].sort() })
+                        }}
+                        className="peer sr-only"
+                      />
+                      <span
+                        className={`flex size-[22px] items-center justify-center rounded-[6px] border-2 peer-focus-visible:outline-2 ${
+                          done ? 'border-brand bg-brand text-white' : 'border-line-strong bg-white'
+                        }`}
+                        aria-hidden="true"
+                      >
+                        {done && (
+                          <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                            <path d="m2.5 6.2 2.3 2.3 4.7-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        )}
+                      </span>
+                      <span className="text-[15px] text-body">{item}</span>
+                    </label>
+                  </li>
+                )
+              })}
+            </ul>
+            </>
           )}
-
-          <div className="mt-3 flex items-center justify-between rounded-[14px] bg-night px-4 py-4 text-white">
-            <div>
-              <p className="text-[13.5px] text-white/80">
-                {invalid ? '휴가 기간을 정하면 예상 수입이 보여요' : `${periodLabel} 모두 대여되면 예상 수입`}
-              </p>
-              <p className="mt-1 text-[24px] font-black">{invalid || tooLong ? '-' : formatPrice(income)}</p>
-            </div>
-            <p className="text-right text-[13.5px] leading-snug text-white/85">
-              자릿세 빼고도
-              <br />
-              휴가비가 남아요
-            </p>
-          </div>
-
-          <h3 className="mt-5 text-[15px] font-bold text-ink">휴가 전 준비</h3>
-          <ul className="mt-1">
-            {CHECKLIST.map((item, i) => {
-              const done = checked.has(i)
-              return (
-                <li key={item}>
-                  <label className="flex cursor-pointer items-center gap-3 py-3">
-                    <input
-                      type="checkbox"
-                      checked={done}
-                      onChange={() => {
-                        const next = new Set(checked)
-                        if (next.has(i)) next.delete(i)
-                        else next.add(i)
-                        setChecked(next)
-                        save({ prepDone: [...next].sort() })
-                      }}
-                      className="peer sr-only"
-                    />
-                    <span
-                      className={`flex size-[22px] items-center justify-center rounded-[6px] border-2 peer-focus-visible:outline-2 ${
-                        done ? 'border-brand bg-brand text-white' : 'border-line-strong bg-white'
-                      }`}
-                      aria-hidden="true"
-                    >
-                      {done && (
-                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-                          <path d="m2.5 6.2 2.3 2.3 4.7-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      )}
-                    </span>
-                    <span className="text-[15px] text-body">{item}</span>
-                  </label>
-                </li>
-              )
-            })}
-          </ul>
         </section>
 
         <div className="mt-6 mb-3 flex items-center justify-between px-0.5">
           <h2 className="text-[18px] font-bold text-ink">
             들어온 대여 요청 {requests.filter((r) => r.status === 'requested').length}
           </h2>
-          <span className="text-[13px] text-sub">휴가 기간 기준</span>
+          <span className="text-[13px] text-sub">{stall.kind === 'vacant' ? '날짜순' : '휴가 기간 기준'}</span>
         </div>
         {requests.length === 0 ? (
-          <EmptyCard title="아직 들어온 요청이 없어요" body="휴가 대여 모드를 켜 두면 팝업 호스트의 요청이 여기로 와요." />
+          <EmptyCard title="아직 들어온 요청이 없어요" body={stall.kind === 'vacant' ? '탐색에 내 좌판이 보이고 있어요. 요청이 오면 여기에 나와요.' : '휴가 대여 모드를 켜 두면 팝업 호스트의 요청이 여기로 와요.'} />
         ) : (
           <ul className="flex flex-col gap-3">
             {requests.map((r) => (

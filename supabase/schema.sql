@@ -99,7 +99,7 @@ grant insert (owner_id, kind, market, district, region, province, spot, size_pye
 grant update (kind, spot, size_pyeong, description, available_from, available_to, min_days,
   price_day, price_week, electricity, water, thumb_color, vacation_on, prep_done) on public.stalls to authenticated;
 
--- 지도용 구역별 요약 (공개 좌판만)
+-- 지도용 구역별 요약 (탐색 목록과 같은 기준: 공개 좌판 중 공실, 또는 휴가 대여 모드를 켠 좌판)
 create view public.region_summary with (security_invoker = true) as
 select
   region as name,
@@ -110,7 +110,8 @@ select
   avg(lng) as lng,
   avg(lat) as lat
 from public.stalls
-where is_sample or owner_consent
+where (is_sample or owner_consent)
+  and (is_sample or kind = 'vacant' or vacation_on)
 group by region, province;
 
 grant select on public.region_summary to anon, authenticated;
