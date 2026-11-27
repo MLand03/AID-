@@ -15,6 +15,7 @@ const FILTER_CHIPS = ['크기', '가격', '전기·수도', '업종']
 
 export function ExploreScreen({
   stalls,
+  sample,
   unit,
   onUnitChange,
   region,
@@ -23,6 +24,7 @@ export function ExploreScreen({
   onToggleLike,
 }: {
   stalls: Stall[]
+  sample: boolean
   unit: PriceUnit
   onUnitChange: (u: PriceUnit) => void
   region: Region
@@ -37,7 +39,9 @@ export function ExploreScreen({
   const [today] = useState(() => new Date())
   const dateRange = `${formatMD(today)} ~ ${formatMD(addDays(today, 13))}`
 
+  const province = region === '부울경 전체' ? null : region.slice(0, 2)
   const visible = stalls.filter((s) => {
+    if (province && s.province && s.province !== province) return false
     if (kind !== 'all' && s.kind !== kind) return false
     const q = query.trim()
     if (!q) return true
@@ -151,6 +155,11 @@ export function ExploreScreen({
           </div>
         </div>
 
+        {sample && visible.length > 0 && (
+          <p className="mb-3 rounded-[12px] bg-brand-soft px-3.5 py-2.5 text-[12.5px] text-body">
+            지금 보이는 좌판은 <b className="text-brand">시연용 예시</b>예요. 시장 이름은 실제지만 좌판·가격·기간은 예시 값이에요.
+          </p>
+        )}
         {visible.length === 0 ? (
           <div className="rounded-[18px] border border-line bg-white px-5 py-10 text-center">
             <p className="text-[15px] font-bold text-ink">아직 등록된 좌판이 없어요</p>

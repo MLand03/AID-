@@ -14,6 +14,8 @@ export interface Stall {
   kind: StallKind
   market: string // 시장 이름. 예: 부평깡통시장
   district: string // 예: 부산 중구
+  region?: string // 지도에서 묶는 구역. 예: 부산진구, 김해
+  province?: '부산' | '울산' | '경남'
   spot: string // 좌판 위치. 예: 야시장 골목 A-12
   sizePyeong: number // 약 몇 평
   description: string // 한 줄 소개

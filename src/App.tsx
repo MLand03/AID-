@@ -33,8 +33,9 @@ export default function App() {
   const [region, setRegion] = useState<Region>('부산 전체')
   const [liked, setLiked] = useState<Set<string>>(new Set())
 
-  // 서버에서 받는 데이터. 아직 DB가 없어서 지금은 모두 비어 있어요.
+  // 서버에서 받는 데이터. 좌판·지도는 시연용 예시, 예약·내 좌판·MY는 DB 연결 전이라 비어 있어요.
   const [stalls, setStalls] = useState<Stall[]>([])
+  const [sample, setSample] = useState(false)
   const [regions, setRegions] = useState<RegionSummary[]>([])
   const [bookings, setBookings] = useState<Booking[]>([])
   const [myStall, setMyStall] = useState<MyStall | null>(null)
@@ -42,7 +43,10 @@ export default function App() {
   const [profile, setProfile] = useState<ProfileStats | null>(null)
 
   useEffect(() => {
-    fetchStalls().then(setStalls)
+    fetchStalls().then((r) => {
+      setStalls(r.stalls)
+      setSample(r.sample)
+    })
     fetchRegions().then(setRegions)
     fetchBookings().then(setBookings)
     fetchMyStall().then(setMyStall)
@@ -80,6 +84,7 @@ export default function App() {
           {tab === 'explore' && (
             <ExploreScreen
               stalls={stalls}
+              sample={sample}
               unit={unit}
               onUnitChange={setUnit}
               region={region}

@@ -1,4 +1,11 @@
-import { Map as MapLibre, Marker, setWorkerUrl, type Map as MapLibreMap } from 'maplibre-gl'
+import {
+  Map as MapLibre,
+  Marker,
+  setWorkerUrl,
+  type LayerSpecification,
+  type Map as MapLibreMap,
+  type StyleSpecification,
+} from 'maplibre-gl'
 // MapLibre 6은 지도 보조 파일(worker)을 따로 불러와요. 배포 결과물에 같이 들어가도록 주소를 알려 줘요.
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useRef, useState } from 'react'
@@ -12,33 +19,37 @@ setWorkerUrl(maplibreWorkerUrl)
 // 부울경 전체가 한 화면에 들어오는 위치
 const START = { center: [128.95, 35.33] as [number, number], zoom: 8.4 }
 const STYLE = 'https://tiles.openfreemap.org/styles/positron'
+// 구역 상자 크기 (겹침 계산용)
+const BOX_W = 88
+const BOX_H = 80
 
 // 디자인처럼 차분한 지도: 땅은 연한 베이지, 바다는 연한 하늘색, 글자·아이콘은 숨기고 큰 길만 연하게 남겨요.
 const LAND = '#ecebe6'
 const WATER = '#d3e0e6'
 const ROAD = '#dddbd5'
 
-function simplifyMap(map: MapLibreMap) {
-  for (const layer of map.getStyle().layers ?? []) {
+// 지도 스타일을 불러올 때 바로 고쳐요. 글자(심볼) 레이어는 아예 빼서 글꼴 파일을 기다리지 않게 해요.
+function simplifyStyle(style: StyleSpecification): StyleSpecification {
+  const layers: LayerSpecification[] = []
+  for (const layer of style.layers) {
     const id = layer.id
-    if (layer.type === 'symbol') {
-      map.setLayoutProperty(id, 'visibility', 'none')
-    } else if (layer.type === 'background') {
-      map.setPaintProperty(id, 'background-color', LAND)
-    } else if (id.includes('water')) {
-      if (layer.type === 'fill') map.setPaintProperty(id, 'fill-color', WATER)
-      if (layer.type === 'line') map.setPaintProperty(id, 'line-color', WATER)
+    if (layer.type === 'symbol') continue
+    if (layer.type === 'background') {
+      layers.push({ ...layer, paint: { ...layer.paint, 'background-color': LAND } })
     } else if (layer.type === 'fill') {
-      map.setPaintProperty(id, 'fill-color', LAND)
+      layers.push({ ...layer, paint: { ...layer.paint, 'fill-color': id.includes('water') ? WATER : LAND } })
+    } else if (layer.type === 'line' && id.includes('water')) {
+      layers.push({ ...layer, paint: { ...layer.paint, 'line-color': WATER } })
     } else if (layer.type === 'line' && id.includes('boundary')) {
-      // 시·도 경계는 디자인처럼 연한 점선으로 남겨요.
-      map.setPaintProperty(id, 'line-color', '#cdcac3')
-    } else if (layer.type === 'line') {
-      const major = /motorway|trunk|primary/.test(id)
-      if (major) map.setPaintProperty(id, 'line-color', ROAD)
-      else map.setLayoutProperty(id, 'visibility', 'none')
+      // 시·도 경계는 디자인처럼 연한 선으로 남겨요.
+      layers.push({ ...layer, paint: { ...layer.paint, 'line-color': '#cdcac3' } })
+    } else if (layer.type === 'line' && /motorway|trunk|primary/.test(id)) {
+      layers.push({ ...layer, paint: { ...layer.paint, 'line-color': ROAD } })
+    } else if (layer.type !== 'line' && layer.type !== 'fill-extrusion') {
+      layers.push(layer)
     }
   }
+  return { ...style, layers }
 }
 
 /** 지도 위 구역 상자 하나: 구역 이름, 평균 대여료, 좌판 수 */
@@ -88,17 +99,19 @@ export function MapScreen({
     if (!containerRef.current) return
     const map = new MapLibre({
       container: containerRef.current,
-      style: STYLE,
+      // 처음엔 바탕색만 있는 빈 지도로 시작하고, 아래에서 고친 스타일을 입혀요
+      style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': LAND } }] },
       center: START.center,
       zoom: START.zoom,
       attributionControl: { compact: true },
     })
     mapRef.current = map
-    map.on('load', () => {
-      simplifyMap(map)
-      // 출처 표시는 작은 (i) 아이콘으로 접어 둬요.
+    // 출처 표시는 작은 (i) 아이콘으로 접어 둬요. (지도가 처음 그려질 때 펼쳐지는 것을 다시 접어요)
+    const foldAttribution = () =>
       map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show')
-    })
+    map.setStyle(STYLE, { transformStyle: (_prev, next) => simplifyStyle(next) })
+    map.once('idle', foldAttribution)
+    map.on('styledata', foldAttribution)
     return () => {
       map.remove()
       mapRef.current = null
@@ -108,14 +121,67 @@ export function MapScreen({
   // 구역 상자를 지도 마커로 붙여요. 상자 안 내용은 React로 그려요.
   useEffect(() => {
     const map = mapRef.current
-    if (!map) return
+    if (!map || regions.length === 0) return
     const placed = regions.map((region) => {
       const el = document.createElement('div')
       const marker = new Marker({ element: el }).setLngLat([region.lng, region.lat]).addTo(map)
       return { region, el, marker }
     })
     setAnchors(placed.map(({ region, el }) => ({ region, el })))
-    return () => placed.forEach((p) => p.marker.remove())
+
+    // 부산처럼 구역이 가까이 붙어 있으면 상자가 겹쳐요. 화면 위에서 서로 밀어내서 겹치지 않게 놓아요.
+    const spread = () => {
+      const pts = placed.map((p) => {
+        const s = map.project([p.region.lng, p.region.lat])
+        return { x: s.x, y: s.y, ox: s.x, oy: s.y }
+      })
+      const W = BOX_W + 8
+      const H = BOX_H + 8
+      for (let step = 0; step < 60; step++) {
+        let moved = false
+        for (let i = 0; i < pts.length; i++) {
+          for (let j = i + 1; j < pts.length; j++) {
+            const a = pts[i]
+            const b = pts[j]
+            const dx = b.x - a.x
+            const dy = b.y - a.y
+            const overlapX = W - Math.abs(dx)
+            const overlapY = H - Math.abs(dy)
+            if (overlapX <= 0 || overlapY <= 0) continue
+            moved = true
+            // 덜 겹친 방향으로 반씩 밀어내요
+            if (overlapX < overlapY) {
+              const push = (overlapX / 2) * (dx === 0 ? (i % 2 ? 1 : -1) : Math.sign(dx))
+              a.x -= push
+              b.x += push
+            } else {
+              const push = (overlapY / 2) * (dy === 0 ? (i % 2 ? 1 : -1) : Math.sign(dy))
+              a.y -= push
+              b.y += push
+            }
+          }
+        }
+        if (!moved) break
+      }
+      placed.forEach((p, i) => p.marker.setOffset([pts[i].x - pts[i].ox, pts[i].y - pts[i].oy]))
+    }
+
+    // 처음에는 부울경 구역이 모두 보이게 맞춰요
+    const lngs = regions.map((r) => r.lng)
+    const lats = regions.map((r) => r.lat)
+    map.fitBounds(
+      [
+        [Math.min(...lngs), Math.min(...lats)],
+        [Math.max(...lngs), Math.max(...lats)],
+      ],
+      { padding: { top: 170, bottom: 150, left: 60, right: 60 }, duration: 0 },
+    )
+    spread()
+    map.on('zoom', spread)
+    return () => {
+      map.off('zoom', spread)
+      placed.forEach((p) => p.marker.remove())
+    }
   }, [regions])
 
   function focusRegion(r: RegionSummary) {

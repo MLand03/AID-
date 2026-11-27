@@ -21,7 +21,11 @@ async function getOne<T>(path: string, key: string): Promise<T | null> {
   return (body[key] as T | undefined) ?? null
 }
 
-export const fetchStalls = () => getList<Stall>('/api/stalls', 'stalls')
+/** 좌판 목록 + 시연용 예시 데이터인지 여부 */
+export async function fetchStalls(): Promise<{ stalls: Stall[]; sample: boolean }> {
+  const body = await getBody('/api/stalls')
+  return { stalls: Array.isArray(body.stalls) ? (body.stalls as Stall[]) : [], sample: body.sample === true }
+}
 export const fetchRegions = () => getList<RegionSummary>('/api/regions', 'regions')
 export const fetchBookings = () => getList<Booking>('/api/bookings', 'bookings')
 export const fetchMyStall = () => getOne<MyStall>('/api/my-stall', 'stall')
