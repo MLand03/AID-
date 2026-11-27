@@ -43,7 +43,6 @@ import { SplashScreen } from './screens/SplashScreen'
 import type {
   Booking,
   MyStall,
-  PriceUnit,
   ProfileStats,
   Region,
   RegionSummary,
@@ -62,7 +61,6 @@ export default function App() {
   const [authChecked, setAuthChecked] = useState(!isSupabaseReady)
   const [role, setRole] = useState<Role>(loadRole)
   const [tab, setTab] = useState<Tab>('explore')
-  const [unit, setUnit] = useState<PriceUnit>('week')
   const [region, setRegion] = useState<Region>('전체 지역')
   const [notice, showNotice] = useNotice()
 
@@ -273,8 +271,6 @@ export default function App() {
               settings={profitSettings}
               onOpenSettings={() => setEditingSettings(true)}
               sample={sample}
-              unit={unit}
-              onUnitChange={setUnit}
               region={region}
               onRegionChange={setRegion}
               liked={liked}
@@ -282,7 +278,7 @@ export default function App() {
               onOpenStall={setOpened}
             />
           )}
-          {tab === 'map' && <MapScreen regions={regions} unit={unit} onUnitChange={setUnit} />}
+          {tab === 'map' && <MapScreen regions={regions} />}
           {tab === 'booking' && <BookingScreen bookings={bookings} loggedIn={Boolean(userId)} onChanged={loadMine} />}
           {/* 좌판 데이터가 도착하면 화면을 새로 그려서 휴가 날짜 등 입력칸을 채워요 */}
           {tab === 'mystall' && (

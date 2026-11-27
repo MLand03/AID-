@@ -184,7 +184,7 @@ export function MyStallScreen({
   const invalid = days < 1
   const weeks = Math.floor(days / 7)
   const restDays = days % 7
-  const income = weeks * stall.priceWeek + restDays * stall.priceDay
+  const income = days * Math.round(stall.priceMonth / 30) // 하루 = 월 ÷ 30
   const periodLabel = restDays === 0 ? `${weeks}주` : weeks > 0 ? `${weeks}주 ${restDays}일` : `${restDays}일`
 
   return (
@@ -215,8 +215,8 @@ export function MyStallScreen({
                 </p>
               </div>
               <div className="mt-3 flex gap-2">
-                <InfoBox label="하루 대여료">{formatPrice(stall.priceDay)}</InfoBox>
-                <InfoBox label="주 대여료">{formatPrice(stall.priceWeek)}</InfoBox>
+                <InfoBox label="월 대여료">{formatPrice(stall.priceMonth)}</InfoBox>
+                <InfoBox label="하루 (÷30)">{Math.round(stall.priceMonth / 30).toLocaleString()}원</InfoBox>
               </div>
             </>
           ) : (
@@ -256,7 +256,7 @@ export function MyStallScreen({
                   if (!start || v >= start) save({ end: v })
                 }}
               />
-              <InfoBox label={`주 대여료`}>{formatPrice(stall.priceWeek)}</InfoBox>
+              <InfoBox label="월 대여료">{formatPrice(stall.priceMonth)}</InfoBox>
             </div>
 
             {tooLong && (

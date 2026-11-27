@@ -7,8 +7,8 @@ import {
   type ProfitEstimate,
   type ProfitSettings,
 } from '../lib/profit'
-import { formatMD, parseDate, unitLabel } from '../lib/rules'
-import type { PriceUnit, Region, Stall } from '../types'
+import { formatMD, parseDate } from '../lib/rules'
+import type { Region, Stall } from '../types'
 
 const REGIONS: Region[] = ['전체 지역', '충남 전체', '부울경 전체', '부산 전체', '울산 전체', '경남 전체']
 // 아직 동작하지 않는 필터 (디자인 자리만)
@@ -25,8 +25,6 @@ export function ExploreScreen({
   settings,
   onOpenSettings,
   sample,
-  unit,
-  onUnitChange,
   region,
   onRegionChange,
   liked,
@@ -38,8 +36,6 @@ export function ExploreScreen({
   settings: ProfitSettings
   onOpenSettings: () => void
   sample: boolean
-  unit: PriceUnit
-  onUnitChange: (u: PriceUnit) => void
   region: Region
   onRegionChange: (r: Region) => void
   liked: Set<string>
@@ -154,14 +150,7 @@ export function ExploreScreen({
           <p className="text-[14px] text-sub">
             <b className="text-ink">{visible.length}개</b> 좌판 · 추천 순
           </p>
-          <button
-            type="button"
-            onClick={() => onUnitChange(unit === 'week' ? 'day' : 'week')}
-            aria-label="가격 단위 바꾸기"
-            className="text-[13px] text-sub"
-          >
-            {unitLabel[unit]} 단위
-          </button>
+          <span className="text-[13px] text-sub">가격은 월 기준</span>
         </div>
 
         {graded < inRegion.length && (
@@ -189,7 +178,6 @@ export function ExploreScreen({
               <li key={s.id}>
                 <StallCard
                   stall={s}
-                  unit={unit}
                   liked={liked.has(s.id)}
                   estimate={insights[s.id]?.estimate ?? null}
                   passersby={insights[s.id]?.passersby ?? null}

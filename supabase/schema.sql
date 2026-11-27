@@ -70,7 +70,8 @@ create table public.stalls (
   available_from date not null,
   available_to date, -- 공실은 비어 있음(상시)
   min_days int not null default 1 check (min_days between 1 and 30),
-  price_day int not null check (price_day >= 0),
+  price_month int check (price_month is null or price_month > 0), -- 월 대여료 (화면 기준 가격)
+  price_day int not null check (price_day >= 0), -- 하루 = 월 ÷ 30
   price_week int not null check (price_week >= 0),
   electricity boolean not null default false,
   water boolean not null default false,
@@ -103,9 +104,9 @@ grant select on public.stalls to anon, authenticated;
 grant delete on public.stalls to authenticated;
 grant insert (owner_id, kind, market, district, region, province, spot, size_pyeong, description,
   available_from, available_to, min_days, price_day, price_week, electricity, water, thumb_color,
-  lng, lat, owner_consent, photo_url) on public.stalls to authenticated;
+  lng, lat, owner_consent, photo_url, price_month) on public.stalls to authenticated;
 grant update (kind, spot, size_pyeong, description, available_from, available_to, min_days,
-  price_day, price_week, electricity, water, thumb_color, vacation_on, prep_done, photo_url) on public.stalls to authenticated;
+  price_day, price_week, electricity, water, thumb_color, vacation_on, prep_done, photo_url, price_month) on public.stalls to authenticated;
 
 -- 지도용 구역별 요약 (탐색 목록과 같은 기준: 공개 좌판 중 공실, 또는 휴가 대여 모드를 켠 좌판)
 create view public.region_summary with (security_invoker = true) as
@@ -116,7 +117,8 @@ select
   (round(avg(price_day) / 1000) * 1000)::int as avg_price_day,
   (round(avg(price_week) / 1000) * 1000)::int as avg_price_week,
   avg(lng) as lng,
-  avg(lat) as lat
+  avg(lat) as lat,
+  (round(avg(coalesce(price_month, price_day * 30)) / 10000) * 10000)::int as avg_price_month
 from public.stalls
 where (is_sample or owner_consent)
   and (is_sample or kind = 'vacant' or vacation_on)
@@ -176,11 +178,10 @@ begin
   end if;
   new.host_id := auth.uid();
   new.status := 'requested';
-  if days % 7 = 0 then
-    new.unit := 'week'; new.units := days / 7; new.unit_price := s.price_week;
-  else
-    new.unit := 'day'; new.units := days; new.unit_price := s.price_day;
-  end if;
+  -- 대여료 = 하루 대여료(월 대여료 ÷ 30) × 사용 일수
+  new.unit := 'day';
+  new.units := days;
+  new.unit_price := coalesce(round(s.price_month / 30.0)::int, s.price_day);
   new.deposit := 100000;
   new.code := 'JP-' || to_char(new.start_date, 'MMDD') || '-' || lpad((floor(random() * 10000))::int::text, 4, '0');
   return new;

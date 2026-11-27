@@ -18,7 +18,8 @@ const MARKETS = {
 
 const COLORS = { orange: '#B5530F', teal: '#0F6E8C', green: '#4D7C0F', plum: '#7E3A6E', navy: '#2F4A7A', brown: '#8A5A2B' }
 
-// [id, 시장, 종류, 좌판 위치(입구·코너 / 중앙 / 안쪽), 평수, 한 줄 소개, 시작, 끝(공실은 null), 최소 일수, 하루, 주, 전기, 수도, 색]
+// [id, 시장, 종류, 좌판 위치(입구·코너 / 중앙 / 안쪽), 평수, 한 줄 소개, 시작, 끝(공실은 null), 최소 일수, (안 씀), (안 씀), 전기, 수도, 색]
+// 가격은 아래 monthlyPrice() 가 정해요: 월 50만~70만원 사이 무작위(좌판 id 로 고정), 하루 = 월 ÷ 30
 const ROWS = [
   ['h01', '홍성전통시장', 'vacant', '입구 코너 A-01', 2, '장날마다 붐비는 시장 정문 옆, 먹거리 팝업에 좋아요', '2026-11-27', null, 3, 14000, 80000, true, true, COLORS.orange],
   ['h02', '홍성전통시장', 'vacation', '안쪽 골목 A-23', 1.5, '단골 위주 조용한 골목, 상인 휴가 기간만 대여', '2026-11-27', '2026-12-27', 1, 11000, 60000, true, false, COLORS.green],
@@ -38,9 +39,21 @@ const ROWS = [
   ['h16', '남당항상가', 'vacant', '수산물 골목 H-06', 2, '수산물 식당가 사이, 주말 저녁 손님 동선', '2026-11-27', null, 3, 14000, 80000, true, true, COLORS.green],
 ]
 
+/** 월 대여료: 50만~70만원 사이 1만원 단위 무작위. 좌판 id 로 정해서 매번 같은 값이 나와요 */
+export function monthlyPrice(id) {
+  let h = 2166136261
+  for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0
+  return (50 + (h % 21)) * 10000
+}
+
+/** 하루 대여료 = 월 대여료 ÷ 30 (원 단위 반올림) */
+export const dailyFromMonthly = (month) => Math.round(month / 30)
+
 export const stalls = ROWS.map(
-  ([id, market, kind, spot, sizePyeong, description, availableFrom, availableTo, minDays, priceDay, priceWeek, electricity, water, thumbColor, pos], i) => {
+  ([id, market, kind, spot, sizePyeong, description, availableFrom, availableTo, minDays, , , electricity, water, thumbColor, pos], i) => {
     const m = MARKETS[market]
+    const priceMonth = monthlyPrice(id)
+    const priceDay = dailyFromMonthly(priceMonth)
     // 같은 시장 안의 좌판끼리 지도에서 살짝 떨어져 보이게 해요
     const jitter = ((i % 5) - 2) * 0.0004
     return {
@@ -56,12 +69,12 @@ export const stalls = ROWS.map(
       availableFrom,
       availableTo,
       minDays,
+      priceMonth,
       priceDay,
-      priceWeek,
+      priceWeek: priceDay * 7,
       electricity,
       water,
       thumbColor,
-      // 부산진구 좌판은 실제 유동인구 격자가 있는 위치에 놓아요
       lng: pos ? pos[0] : m.lng + jitter,
       lat: pos ? pos[1] : m.lat - jitter,
     }
@@ -81,6 +94,7 @@ export function summarizeRegions(list) {
     name: g.name,
     province: g.province,
     count: g.items.length,
+    avgPriceMonth: avg(g.items.map((s) => s.priceMonth)),
     avgPriceDay: avg(g.items.map((s) => s.priceDay)),
     avgPriceWeek: avg(g.items.map((s) => s.priceWeek)),
     lng: g.items.reduce((a, s) => a + s.lng, 0) / g.items.length,

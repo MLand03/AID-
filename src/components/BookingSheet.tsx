@@ -13,7 +13,7 @@ import {
   type ProfitEstimate,
   type ProfitSettings,
 } from '../lib/profit'
-import { addDays, countUseDays, formatMD, formatPrice, MAX_USE_DAYS, parseDate, toYMD } from '../lib/rules'
+import { addDays, countUseDays, dailyRent, formatMD, formatPrice, formatWonExact, MAX_USE_DAYS, parseDate, toYMD } from '../lib/rules'
 import { inputClass, primaryButton } from '../lib/styles'
 import type { Session, Stall } from '../types'
 import { BottomSheet, Field } from './ui'
@@ -89,7 +89,7 @@ function ProfitReport({
           <dd className="text-body">{formatWon(e.sales)}</dd>
         </div>
         <div className="flex justify-between">
-          <dt className="text-sub">− 대여료 ({e.rentUnit === 'week' ? `${n / 7}주` : `${n}일`})</dt>
+          <dt className="text-sub">− 대여료 (하루 {formatWonExact(e.rentTotal / n)} × {n}일)</dt>
           <dd className="text-body">{formatWon(e.rentTotal)}</dd>
         </div>
         <div className="flex justify-between">
@@ -175,8 +175,9 @@ export function BookingSheet({
   const [error, setError] = useState('')
 
   const days = start && end ? countUseDays(start, end) : 0
-  const byWeek = days > 0 && days % 7 === 0
-  const fee = byWeek ? (days / 7) * stall.priceWeek : days * stall.priceDay
+  // 대여료 = 하루 대여료(월 대여료 ÷ 30) × 사용 일수
+  const daily = dailyRent(stall)
+  const fee = days * daily
   const advice = adviceFor(stall, estimate, settings)
   const grade = estimate?.grade
 
@@ -259,7 +260,7 @@ export function BookingSheet({
         <li className="flex gap-2">
           <span className="w-4 shrink-0 font-bold text-sub">5.</span>
           <span>
-            {period} · 하루 {formatPrice(stall.priceDay)} / 주 {formatPrice(stall.priceWeek)}
+            {period} · 월 {formatPrice(stall.priceMonth)} (하루 {formatWonExact(daily)})
           </span>
         </li>
       </ol>
@@ -287,7 +288,7 @@ export function BookingSheet({
           <input type="date" value={end} min={start} max={lastAllowed} onChange={(e) => setEnd(e.target.value)} className={inputClass} />
         </Field>
       </div>
-      <p className="mt-1.5 text-[12px] text-sub">한 번에 1~{MAX_USE_DAYS}일 (공간 사용 예약). 7일 단위면 주 가격으로 계산돼요.</p>
+      <p className="mt-1.5 text-[12px] text-sub">한 번에 1~{MAX_USE_DAYS}일 (공간 사용 예약). 대여료는 월 {formatPrice(stall.priceMonth)}을 30일로 나눈 하루 금액 × 사용 일수예요.</p>
 
       <div className="mt-3 flex items-start justify-between gap-3 rounded-[14px] border border-line px-3.5 py-3">
         <div className="min-w-0 text-[13.5px]">
@@ -303,9 +304,9 @@ export function BookingSheet({
       <dl className="mt-3 flex flex-col gap-2 rounded-[14px] bg-canvas px-3.5 py-3.5 text-[14px]">
         <div className="flex justify-between">
           <dt className="text-sub">
-            대여료 ({byWeek ? `주 ${formatPrice(stall.priceWeek)} × ${days / 7}` : `하루 ${formatPrice(stall.priceDay)} × ${Math.max(days, 0)}`})
+            대여료 (하루 {formatWonExact(daily)} × {Math.max(days, 0)}일)
           </dt>
-          <dd className="text-body">{days < 1 ? '-' : formatPrice(fee)}</dd>
+          <dd className="text-body">{days < 1 ? '-' : formatWonExact(fee)}</dd>
         </div>
         <div className="flex justify-between">
           <dt className="text-sub">보증금 (이용 후 반환)</dt>
@@ -313,7 +314,7 @@ export function BookingSheet({
         </div>
         <div className="flex justify-between font-bold text-ink">
           <dt>예상 합계</dt>
-          <dd>{days < 1 ? '-' : formatPrice(fee + DEPOSIT)}</dd>
+          <dd>{days < 1 ? '-' : formatWonExact(fee + DEPOSIT)}</dd>
         </div>
       </dl>
 

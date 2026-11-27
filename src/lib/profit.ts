@@ -18,7 +18,7 @@
 // 좌판 위치 계수 L: 입구·코너 1.2 / 중앙·일반 1.0 / 안쪽 골목 0.7 (좌판 위치 이름으로 정해요)
 // α·β 등은 처음엔 가정값이고, 팝업이 끝난 뒤 실제 손님 수로 보정할 값이에요.
 // ─────────────────────────────────────────────────────────────
-import { addDays, parseDate, toYMD } from './rules'
+import { addDays, dailyRent, parseDate, toYMD } from './rules'
 import type { Stall } from '../types'
 
 /** 모든 가정값을 한곳에 모았어요. 발표·보정 때 여기만 바꾸면 돼요. */
@@ -145,10 +145,9 @@ export function periodDays(start: string, end: string): string[] {
   return out
 }
 
-/** 좌판 대여료: DB 예약 규칙과 같아요 (7일 단위면 주 가격, 아니면 하루 가격 × 일수) */
-export function rentFor(stall: Pick<Stall, 'priceDay' | 'priceWeek'>, days: number) {
-  if (days > 0 && days % 7 === 0) return { total: (days / 7) * stall.priceWeek, unit: 'week' as const }
-  return { total: days * stall.priceDay, unit: 'day' as const }
+/** 좌판 대여료 = 하루 대여료(월 ÷ 30) × 사용 일수. DB 예약 규칙과 같아요 */
+export function rentFor(stall: Pick<Stall, 'priceDay' | 'priceMonth'>, days: number) {
+  return { total: days * dailyRent(stall), unit: 'day' as const }
 }
 
 function run(stall: Stall, s: ProfitSettings, visitors: number[], dates: string[], stopRate: number) {

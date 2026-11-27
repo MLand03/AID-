@@ -18,6 +18,16 @@ export function formatShortPrice(won: number) {
 
 export const unitLabel: Record<PriceUnit, string> = { day: '일', week: '주' }
 
+/** 하루 대여료 = 월 대여료 ÷ 30 (원 단위 반올림). 예약 대여료 = 하루 대여료 × 사용 일수 */
+export function dailyRent(stall: { priceMonth?: number; priceDay: number }) {
+  return stall.priceMonth ? Math.round(stall.priceMonth / 30) : stall.priceDay
+}
+
+/** 21,333원 처럼 원 단위까지 */
+export function formatWonExact(won: number) {
+  return `${Math.round(won).toLocaleString()}원`
+}
+
 export function formatMD(date: Date) {
   return `${date.getMonth() + 1}.${date.getDate()}`
 }

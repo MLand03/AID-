@@ -24,8 +24,9 @@ export interface Stall {
   availableFrom: string // 사용 가능 시작일 (YYYY-MM-DD)
   availableTo: string | null // 사용 가능 종료일. 공실은 null(상시)
   minDays: number // 최소 사용 일수
-  priceDay: number // 하루 사용료 (원)
-  priceWeek: number // 일주일 사용료 (원)
+  priceMonth: number // 월 대여료 (원) - 화면에 보여 주는 기준 가격
+  priceDay: number // 하루 대여료 = 월 대여료 ÷ 30 (예약 금액은 하루 × 사용 일수)
+  priceWeek: number // (예전 값, 안 씀)
   electricity: boolean
   water: boolean
   thumbColor: string // 사진 대신 쓰는 카드 색
@@ -42,6 +43,7 @@ export interface RegionSummary {
   lng: number
   lat: number
   count: number
+  avgPriceMonth: number
   avgPriceDay: number
   avgPriceWeek: number
 }
@@ -95,6 +97,7 @@ export interface MyStall {
   thumbColor: string
   photoUrl?: string | null
   verified: boolean // 상인회 확인 완료
+  priceMonth: number
   priceWeek: number
   priceDay: number
   vacation: { on: boolean; start: string; end: string }
@@ -152,8 +155,7 @@ export interface StallDraft {
   availableFrom: string
   availableTo: string | null
   minDays: number
-  priceDay: number
-  priceWeek: number
+  priceMonth: number // 월 대여료 (하루 = ÷ 30)
   electricity: boolean
   water: boolean
   ownerConsent: boolean

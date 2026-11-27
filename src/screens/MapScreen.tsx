@@ -11,8 +11,8 @@ import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&ur
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MinusIcon, PlusIcon, SearchIcon } from '../components/Icons'
-import { formatShortPrice, unitLabel } from '../lib/rules'
-import type { PriceUnit, RegionSummary } from '../types'
+import { formatShortPrice } from '../lib/rules'
+import type { RegionSummary } from '../types'
 
 setWorkerUrl(maplibreWorkerUrl)
 
@@ -55,16 +55,14 @@ function simplifyStyle(style: StyleSpecification): StyleSpecification {
 /** 지도 위 구역 상자 하나: 구역 이름, 평균 대여료, 좌판 수 */
 function RegionBox({
   region,
-  unit,
   selected,
   onClick,
 }: {
   region: RegionSummary
-  unit: PriceUnit
   selected: boolean
   onClick: () => void
 }) {
-  const avg = unit === 'week' ? region.avgPriceWeek : region.avgPriceDay
+  const avg = region.avgPriceMonth
   return (
     <button
       type="button"
@@ -80,15 +78,7 @@ function RegionBox({
   )
 }
 
-export function MapScreen({
-  regions,
-  unit,
-  onUnitChange,
-}: {
-  regions: RegionSummary[]
-  unit: PriceUnit
-  onUnitChange: (u: PriceUnit) => void
-}) {
+export function MapScreen({ regions }: { regions: RegionSummary[] }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const [query, setQuery] = useState('')
@@ -207,7 +197,6 @@ export function MapScreen({
         createPortal(
           <RegionBox
             region={region}
-            unit={unit}
             selected={selected === region.name}
             onClick={() => focusRegion(region)}
           />,
@@ -235,15 +224,10 @@ export function MapScreen({
         </form>
 
         <div className="mt-2 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => onUnitChange(unit === 'week' ? 'day' : 'week')}
-            className="pointer-events-auto rounded-[12px] bg-white px-3 py-2 text-[13px] shadow-[0_2px_10px_rgba(0,0,0,0.06)]"
-            aria-label="평균 대여료 단위 바꾸기"
-          >
+          <span className="pointer-events-auto rounded-[12px] bg-white px-3 py-2 text-[13px] shadow-[0_2px_10px_rgba(0,0,0,0.06)]">
             <b className="text-ink">구역별 평균</b>
-            <span className="text-sub"> · {unitLabel[unit]} 대여료</span>
-          </button>
+            <span className="text-sub"> · 월 대여료</span>
+          </span>
           <div className="pointer-events-auto flex items-center gap-3 rounded-[12px] bg-white px-3 py-2 text-[13px] text-body shadow-[0_2px_10px_rgba(0,0,0,0.06)]">
             <span className="flex items-center gap-1.5">
               <i className="size-2.5 rounded-[3px] bg-brand" />
@@ -279,7 +263,7 @@ export function MapScreen({
 
       {/* 아래: 안내 */}
       <p className="absolute inset-x-4 bottom-4 rounded-[16px] bg-white px-4 py-3 text-[14px] leading-relaxed text-body shadow-[0_2px_10px_rgba(0,0,0,0.08)]">
-        <b className="text-ink">구역을 누르면 확대돼요.</b> 숫자는 그 구역 좌판의 평균 {unitLabel[unit]} 대여료예요. 확대하면
+        <b className="text-ink">구역을 누르면 확대돼요.</b> 숫자는 그 구역 좌판의 평균 월 대여료예요. 확대하면
         좌판마다 가격이 따로 보여요.
       </p>
     </div>

@@ -1,7 +1,7 @@
 import { stallPhoto } from '../lib/photos'
 import { formatPeople, GRADE_LABEL, GRADE_RED, type ProfitEstimate } from '../lib/profit'
-import { formatPrice, unitLabel } from '../lib/rules'
-import type { PriceUnit, Stall } from '../types'
+import { formatPrice } from '../lib/rules'
+import type { Stall } from '../types'
 import { HeartIcon } from './Icons'
 
 // 탐색 목록의 좌판 카드
@@ -9,7 +9,6 @@ import { HeartIcon } from './Icons'
 // 자세한 정보와 예상 순수익은 카드를 누르면 나오는 상세 시트에 있어요.
 export function StallCard({
   stall,
-  unit,
   liked,
   estimate,
   passersby,
@@ -17,14 +16,12 @@ export function StallCard({
   onOpen,
 }: {
   stall: Stall
-  unit: PriceUnit
   liked: boolean
   estimate: ProfitEstimate | null
   passersby: number | null
   onToggleLike: () => void
   onOpen: () => void
 }) {
-  const price = unit === 'week' ? stall.priceWeek : stall.priceDay
   const grade = estimate?.grade
   return (
     <article
@@ -78,8 +75,8 @@ export function StallCard({
           )}
         </p>
         <p className="mt-auto pt-1.5">
-          <span className="text-[18px] font-extrabold text-ink">{formatPrice(price)}</span>
-          <span className="text-[13px] text-sub"> / {unitLabel[unit]}</span>
+          <span className="text-[18px] font-extrabold text-ink">{formatPrice(stall.priceMonth)}</span>
+          <span className="text-[13px] text-sub"> / 월</span>
         </p>
       </div>
     </article>

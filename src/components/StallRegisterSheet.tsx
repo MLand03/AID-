@@ -27,8 +27,7 @@ export function StallRegisterSheet({
   const [from, setFrom] = useState(today)
   const [to, setTo] = useState(() => toYMD(addDays(new Date(), 27)))
   const [minDays, setMinDays] = useState('1')
-  const [priceDay, setPriceDay] = useState('20000')
-  const [priceWeek, setPriceWeek] = useState('110000')
+  const [priceMonth, setPriceMonth] = useState('600000')
   const [electricity, setElectricity] = useState(true)
   const [water, setWater] = useState(false)
   const [consent, setConsent] = useState(false)
@@ -42,7 +41,7 @@ export function StallRegisterSheet({
     if (!market) return setError('시장을 골라 주세요')
     if (!spot.trim()) return setError('좌판 위치를 입력해 주세요 (예: 건어물 골목 C-07)')
     if (!(Number(size) > 0)) return setError('평수를 확인해 주세요')
-    if (!(Number(priceDay) >= 0 && Number(priceWeek) >= 0)) return setError('가격을 확인해 주세요')
+    if (!(Number(priceMonth) >= 30000)) return setError('월 대여료를 확인해 주세요 (3만원 이상)')
     const md = Number(minDays)
     if (!(md >= 1 && md <= 30)) return setError('최소 대여 일수는 1~30일이에요')
     if (kind === 'vacation' && to < from) return setError('복귀일은 휴가 시작일 뒤여야 해요')
@@ -58,8 +57,7 @@ export function StallRegisterSheet({
         availableFrom: from,
         availableTo: kind === 'vacation' ? to : null,
         minDays: md,
-        priceDay: Number(priceDay),
-        priceWeek: Number(priceWeek),
+        priceMonth: Number(priceMonth),
         electricity,
         water,
         ownerConsent: consent,
@@ -149,8 +147,9 @@ export function StallRegisterSheet({
         </div>
 
         <div className="flex gap-2">
-          <Field label="하루 대여료 (원)">{numberInput(priceDay, setPriceDay, '20000')}</Field>
-          <Field label="주 대여료 (원)">{numberInput(priceWeek, setPriceWeek, '110000')}</Field>
+          <Field label="월 대여료 (원)" hint={`하루 ${Math.round(Number(priceMonth || 0) / 30).toLocaleString()}원 (월 ÷ 30) × 사용 일수로 받아요`}>
+            {numberInput(priceMonth, setPriceMonth, '600000')}
+          </Field>
         </div>
 
         <Field label="한 줄 소개 (선택)">
