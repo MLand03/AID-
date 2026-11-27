@@ -17,6 +17,7 @@ import { addDays, countUseDays, dailyRent, formatMD, formatPrice, formatWonExact
 import { inputClass, primaryButton } from '../lib/styles'
 import type { Session, Stall } from '../types'
 import { BottomSheet, Field } from './ui'
+import { WeekdayLineChart } from './WeekdayLineChart'
 
 // 좌판 카드를 누르면 열리는 상세 시트
 // ① 좌판 사진 + 번호 매긴 정보(4번은 입점자에게 주는 조언, 빨간 글씨)
@@ -25,7 +26,6 @@ import { BottomSheet, Field } from './ui'
 // 공간 사용 예약: 1~30일. 실제 대여료는 DB가 좌판 가격으로 다시 계산해요.
 
 const DEPOSIT = 100000
-const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토']
 
 function ProfitReport({
   e,
@@ -39,9 +39,6 @@ function ProfitReport({
   onEditSettings: () => void
 }) {
   const n = e.days.length
-  // 요일별 시장 방문객 (홍성군 시장별 방문객 2019년 요일 평균, 엑셀 값 그대로) - 월~일 순서
-  const bars = [1, 2, 3, 4, 5, 6, 0].map((w) => ({ w, v: e.marketVisitors[w] }))
-  const max = Math.max(...bars.map((b) => b.v), 1)
   const material = e.sales * settings.costRate
   const extra = settings.extraPerDay * n
 
@@ -68,20 +65,7 @@ function ProfitReport({
         </div>
       </div>
 
-      <p className="mt-4 text-[13px] font-bold text-body">요일별 시장 방문객 (2019년 평균)</p>
-      <div className="mt-2 flex h-[92px] items-end gap-1.5">
-        {bars.map((b) => (
-          <div key={b.w} className="flex flex-1 flex-col items-center gap-1">
-            <span className="text-[10px] text-sub">{(b.v / 1000).toFixed(1)}천</span>
-            <div
-              className="w-full rounded-t-[4px]"
-              style={{ height: `${Math.max((b.v / max) * 52, 3)}px`, background: b.v === max ? '#2f8a4c' : '#d9d5cd' }}
-              title={`${WEEKDAY[b.w]} ${formatPeople(b.v)}`}
-            />
-            <span className="text-[11px] text-sub">{WEEKDAY[b.w]}</span>
-          </div>
-        ))}
-      </div>
+      <WeekdayLineChart values={e.marketVisitors} label="요일별 시장 방문객 (2019년 평균)" />
 
       <dl className="mt-4 flex flex-col gap-1.5 rounded-[12px] bg-canvas px-3.5 py-3 text-[13.5px]">
         <div className="flex justify-between">
