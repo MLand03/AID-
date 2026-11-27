@@ -1,16 +1,29 @@
-import type { RegionSummary, Stall } from '../types'
+import type { Booking, MyStall, ProfileStats, RegionSummary, RentalRequest, Stall } from '../types'
 
-// Node 서버(/server)에서 데이터를 받아요. 서버가 꺼져 있으면 빈 목록을 돌려줘요.
-async function getJson<T>(path: string, key: string): Promise<T[]> {
+// Node 서버(/server)에서 데이터를 받아요. 서버가 꺼져 있거나 DB가 없으면 빈 값을 돌려줘요.
+async function getBody(path: string): Promise<Record<string, unknown>> {
   try {
     const res = await fetch(path)
-    if (!res.ok) return []
-    const body = await res.json()
-    return Array.isArray(body[key]) ? body[key] : []
+    if (!res.ok) return {}
+    return await res.json()
   } catch {
-    return []
+    return {}
   }
 }
 
-export const fetchStalls = () => getJson<Stall>('/api/stalls', 'stalls')
-export const fetchRegions = () => getJson<RegionSummary>('/api/regions', 'regions')
+async function getList<T>(path: string, key: string): Promise<T[]> {
+  const body = await getBody(path)
+  return Array.isArray(body[key]) ? (body[key] as T[]) : []
+}
+
+async function getOne<T>(path: string, key: string): Promise<T | null> {
+  const body = await getBody(path)
+  return (body[key] as T | undefined) ?? null
+}
+
+export const fetchStalls = () => getList<Stall>('/api/stalls', 'stalls')
+export const fetchRegions = () => getList<RegionSummary>('/api/regions', 'regions')
+export const fetchBookings = () => getList<Booking>('/api/bookings', 'bookings')
+export const fetchMyStall = () => getOne<MyStall>('/api/my-stall', 'stall')
+export const fetchRequests = () => getList<RentalRequest>('/api/requests', 'requests')
+export const fetchProfile = () => getOne<ProfileStats>('/api/profile', 'profile')

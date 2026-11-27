@@ -27,3 +27,45 @@ export function addDays(date: Date, days: number) {
   d.setDate(d.getDate() + days)
   return d
 }
+
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
+
+/** '2026-12-01' → Date (시간대 영향 없이 그 날짜 0시) */
+export function parseDate(ymd: string) {
+  const [y, m, d] = ymd.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+export function toYMD(date: Date) {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`
+}
+
+/** 12.1 (월) */
+export function formatMDW(ymd: string) {
+  const d = parseDate(ymd)
+  return `${formatMD(d)} (${WEEKDAYS[d.getDay()]})`
+}
+
+export function startOfToday() {
+  const t = new Date()
+  return new Date(t.getFullYear(), t.getMonth(), t.getDate())
+}
+
+/** 두 날짜 사이 일수 (b - a) */
+export function daysBetween(a: Date, b: Date) {
+  return Math.round((b.getTime() - a.getTime()) / 86400000)
+}
+
+/** 시작일부터 마지막 날까지 포함한 사용 일수 */
+export function countUseDays(start: string, end: string) {
+  return daysBetween(parseDate(start), parseDate(end)) + 1
+}
+
+/** 2주, 3일처럼 기간 표시 */
+export function formatUnits(unit: PriceUnit, units: number) {
+  return `${units}${unit === 'week' ? '주' : '일'}`
+}
+
+/** 아직 서버가 없는 버튼을 눌렀을 때 붙이는 안내 문구 */
+export const SOON = '서버를 연결하면 사용할 수 있어요'

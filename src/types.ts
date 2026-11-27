@@ -41,3 +41,70 @@ export interface RegionSummary {
 
 /** 로그인 상태. DB를 붙이기 전이라 게스트만 실제로 동작해요. */
 export type Session = { type: 'guest' } | { type: 'member'; email: string }
+
+/** 앱 안에서의 역할. 팝업 호스트 = 좌판을 빌려 쓰는 사람, 시장 상인 = 좌판을 빌려주는 사람 */
+export type Role = 'host' | 'merchant'
+
+/** 예약 진행 단계 하나 */
+export interface BookingStep {
+  label: string // 예: 단기 사용계약 서명
+  date: string | null // 끝났거나 예정된 날짜 (YYYY-MM-DD)
+  done: boolean
+}
+
+/** 팝업 호스트의 예약 한 건 */
+export interface Booking {
+  id: string
+  code: string // 예약번호. 예: JP-1201-0412
+  market: string
+  spotCode: string // 예: A-12
+  area: string // 예: 야시장 골목
+  sizePyeong: number
+  kind: StallKind
+  thumbColor: string
+  start: string // 사용 시작일
+  end: string // 사용 마지막 날
+  unit: PriceUnit
+  unitPrice: number // 단위당 대여료
+  units: number // 몇 주 / 며칠
+  deposit: number // 보증금 (이용 후 반환)
+  paid: boolean
+  steps: BookingStep[]
+}
+
+/** 시장 상인의 내 좌판 */
+export interface MyStall {
+  id: string
+  market: string
+  spotCode: string
+  area: string
+  sizePyeong: number
+  electricity: boolean
+  water: boolean
+  thumbColor: string
+  verified: boolean // 상인회 확인 완료
+  priceWeek: number
+  priceDay: number
+  vacation: { on: boolean; start: string; end: string }
+}
+
+/** 내 좌판에 들어온 대여 요청 */
+export interface RentalRequest {
+  id: string
+  brand: string // 예: 핸드메이드 키링 '조개껍질'
+  summary: string // 예: 부산 관광 기념 키링·스티커
+  start: string
+  end: string
+  unit: PriceUnit
+  units: number
+  total: number
+}
+
+/** MY 화면 숫자 */
+export interface ProfileStats {
+  name: string
+  businessVerified: boolean
+  usedPopups: number
+  reviews: number
+  lentCount: number
+}

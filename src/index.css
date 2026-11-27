@@ -3,6 +3,9 @@
 /* 디자인 색 (보내 주신 화면 기준) */
 @theme {
   --color-brand: #c2410c;
+  --color-brand-soft: #fdf1e7;
+  --color-ok: #1d8a3c;
+  --color-night: #1e1f22;
   --color-ink: #1c1b1a;
   --color-body: #3a3936;
   --color-sub: #6f6c66;

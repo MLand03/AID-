@@ -3,7 +3,7 @@ import cors from 'cors'
 import express from 'express'
 import { readFileSync } from 'node:fs'
 
-// 화면 확인용: DEMO_DATA=파일경로 로 실행하면 그 JSON({ stalls, regions })을 돌려줘요. 저장소에는 데이터를 넣지 않아요.
+// 화면 확인용: DEMO_DATA=파일경로 로 실행하면 그 JSON({ stalls, regions, bookings, myStall, requests, profile })을 돌려줘요. 저장소에는 데이터를 넣지 않아요.
 const demo = process.env.DEMO_DATA ? JSON.parse(readFileSync(process.env.DEMO_DATA, 'utf8')) : {}
 
 const app = express()
@@ -17,6 +17,16 @@ app.get('/api/stalls', (_req, res) => res.json({ stalls: demo.stalls ?? [] }))
 
 // 지도용 구역별 요약(평균 대여료, 좌판 수). 나중에 DB에서 계산해요.
 app.get('/api/regions', (_req, res) => res.json({ regions: demo.regions ?? [] }))
+
+// 예약 탭: 팝업 호스트의 예약 목록
+app.get('/api/bookings', (_req, res) => res.json({ bookings: demo.bookings ?? [] }))
+
+// 내 좌판 탭: 시장 상인의 좌판과 들어온 대여 요청
+app.get('/api/my-stall', (_req, res) => res.json({ stall: demo.myStall ?? null }))
+app.get('/api/requests', (_req, res) => res.json({ requests: demo.requests ?? [] }))
+
+// MY 탭: 이름과 숫자들
+app.get('/api/profile', (_req, res) => res.json({ profile: demo.profile ?? null }))
 
 const port = Number(process.env.PORT ?? 4000)
 app.listen(port, () => console.log(`좌판기 API: http://localhost:${port}`))
