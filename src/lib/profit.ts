@@ -26,8 +26,9 @@ export const ASSUMPTIONS = {
   stopRate: 0.01, // α: 좌판 앞을 지나가는 사람 중 멈추는 비율
   competitionPenalty: 0.2, // 같은 업종 가게 1곳마다 줄어드는 정도
   maxSalesPerHour: 30, // 혼자 1시간에 팔 수 있는 최대 개수
-  rangeLow: 0.5, // 보수적: α × 0.5
-  rangeHigh: 1.5, // 낙관적: α × 1.5
+  rangeLow: 0.9, // 보수적: α × 0.9 (손님 10% 적게)
+  rangeHigh: 1.1, // 낙관적: α × 1.1 (손님 10% 많게)
+  rangeMaxHalf: 150000, // 예상 범위는 기본값 ±15만원(폭 30만원)을 넘지 않게
   location: { entrance: 1.2, normal: 1.0, inner: 0.7 }, // 좌판 위치 계수 L
 }
 
@@ -189,8 +190,8 @@ export function estimateProfit(stall: Stall, s: ProfitSettings, data: CrowdData 
     grade: gradeOf(roi),
     roi,
     net: base.net,
-    netLow: low.net,
-    netHigh: high.net,
+    netLow: Math.max(low.net, base.net - ASSUMPTIONS.rangeMaxHalf),
+    netHigh: Math.min(high.net, base.net + ASSUMPTIONS.rangeMaxHalf),
     sales: base.sales,
     invest: base.invest,
     rentTotal: base.rent.total,
