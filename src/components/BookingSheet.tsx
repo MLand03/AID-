@@ -47,8 +47,15 @@ function ProfitReport({
     <section className="mt-4 rounded-[16px] border border-line p-4">
       {/* 핵심: 얼마를 벌 수 있나 */}
       <p className="text-[14px] font-bold text-sub">{n}일 예상 순수익</p>
-      <p className={`mt-1 text-[38px] leading-none font-black tracking-tight ${e.net < 0 ? 'text-brand' : 'text-ink'}`}>
-        {formatWon(e.net)}
+      {/* 딱 한 숫자가 나올 수는 없으니, 보수적 ~ 낙관적 범위로 보여 줘요 */}
+      <p
+        className={`mt-1 text-[34px] leading-none font-black tracking-tight ${e.netHigh < 0 ? 'text-brand' : 'text-ink'}`}
+        aria-label={`예상 범위 ${formatWon(e.netLow)}에서 ${formatWon(e.netHigh)}`}
+      >
+        {Math.round(e.netLow / 10000)}만 ~ {Math.round(e.netHigh / 10000)}만원
+      </p>
+      <p className="mt-2 text-[13px] text-sub">
+        가장 가능성 높은 값 <b className={e.net < 0 ? 'text-brand' : 'text-ink'}>약 {formatWon(e.net)}</b>
       </p>
 
       <div className="mt-4 grid grid-cols-3 gap-2 text-center">
@@ -86,7 +93,7 @@ function ProfitReport({
           <dd className="text-body">{formatWon(extra)}</dd>
         </div>
         <div className="flex justify-between border-t border-line pt-1.5 font-bold text-ink">
-          <dt>= 예상 순수익</dt>
+          <dt>= 예상 순수익 (가장 가능성 높은 값)</dt>
           <dd>{formatWon(e.net)}</dd>
         </div>
       </dl>
@@ -111,7 +118,8 @@ function ProfitReport({
             추천, 손실이면 대안 제시예요.
           </li>
           <li>
-            멈추는 비율을 절반~1.5배로 바꾸면 {formatWon(e.netLow)} ~ {formatWon(e.netHigh)} 사이예요.
+            예상 범위는 멈추는 비율을 절반(보수적)~1.5배(낙관적)로 바꿔 계산한 {formatWon(e.netLow)} ~{' '}
+            {formatWon(e.netHigh)}예요.
           </li>
         </ol>
         <p className="mt-2">
