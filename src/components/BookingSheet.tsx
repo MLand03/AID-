@@ -16,6 +16,7 @@ import {
 import { addDays, countUseDays, dailyRent, formatMD, formatPrice, formatWonExact, MAX_USE_DAYS, parseDate, toYMD } from '../lib/rules'
 import { inputClass, primaryButton } from '../lib/styles'
 import type { Session, Stall } from '../types'
+import { StallFactors } from './StallFactors'
 import { BottomSheet, Field } from './ui'
 import { WeekdayLineChart } from './WeekdayLineChart'
 
@@ -212,7 +213,11 @@ export function BookingSheet({
       </h2>
       {stall.description && <p className="mt-0.5 text-[13.5px] text-sub">{stall.description}</p>}
 
-      <ol className="mt-3 flex flex-col gap-1.5 text-[14px] text-body">
+      <StallFactors stall={stall} category={settings.category} start={start} end={end} />
+
+      <details className="mt-3 text-[14px] text-body">
+        <summary className="cursor-pointer text-[12.5px] font-bold text-body">좌판 정보 보기 (위치·크기·시설·보완점·기간)</summary>
+      <ol className="mt-2 flex flex-col gap-1.5">
         <li className="flex gap-2">
           <span className="w-4 shrink-0 font-bold text-sub">1.</span>
           <span>
@@ -248,6 +253,7 @@ export function BookingSheet({
           </span>
         </li>
       </ol>
+      </details>
       {stall.isSample && <p className="mt-2 text-[12px] text-sub">※ 시연용 예시 좌판이라 상인이 수락하지 않아요. 사진도 예시 그림이에요.</p>}
 
       {/* ② 예상 순수익 */}
