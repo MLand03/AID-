@@ -33,6 +33,7 @@ export interface Stall {
   lat: number
   isSample?: boolean // 시연용 예시 좌판
   ownerId?: string | null
+  photoUrl?: string | null // 좌판 사진
 }
 
 /** 지도에 띄우는 구역별 요약 */
@@ -92,6 +93,7 @@ export interface MyStall {
   electricity: boolean
   water: boolean
   thumbColor: string
+  photoUrl?: string | null
   verified: boolean // 상인회 확인 완료
   priceWeek: number
   priceDay: number
@@ -119,6 +121,13 @@ export interface ProfileStats {
   phone?: string | null
   role?: Role
   businessVerified: boolean
+  // 내 상품 정보 (회원가입 직후 입력, MY 에서 수정)
+  brandName?: string | null
+  productSummary?: string | null
+  category?: string | null
+  price?: number | null
+  costRate?: number | null
+  extraPerDay?: number | null
   usedPopups: number
   reviews: number
   lentCount: number
@@ -148,4 +157,5 @@ export interface StallDraft {
   electricity: boolean
   water: boolean
   ownerConsent: boolean
+  photo?: File | null // 직접 찍은 좌판 사진
 }

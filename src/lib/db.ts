@@ -51,6 +51,7 @@ function toStall(r: Row): Stall {
     lat: num(r.lat),
     isSample: Boolean(r.is_sample),
     ownerId: (r.owner_id as string | null) ?? null,
+    photoUrl: (r.photo_url as string | null) ?? null,
   }
 }
 
@@ -106,6 +107,7 @@ function toMyStall(r: Row): MyStall {
     electricity: Boolean(r.electricity),
     water: Boolean(r.water),
     thumbColor: str(r.thumb_color),
+    photoUrl: (r.photo_url as string | null) ?? null,
     verified: Boolean(r.verified),
     priceWeek: num(r.price_week),
     priceDay: num(r.price_day),
@@ -277,6 +279,7 @@ export async function createStall(userId: string, d: StallDraft): Promise<MyStal
   if (!supabase) throw new Error(NEED_SERVER)
   const m = MARKETS.find((x) => x.name === d.market)
   if (!m) throw new Error('시장을 골라 주세요')
+  const photoUrl = d.photo ? await uploadStallPhoto(userId, d.photo) : null
   const row = must(
     await supabase
       .from('stalls')
@@ -301,6 +304,7 @@ export async function createStall(userId: string, d: StallDraft): Promise<MyStal
         lng: m.lng + (Math.random() - 0.5) * 0.001,
         lat: m.lat + (Math.random() - 0.5) * 0.001,
         owner_consent: d.ownerConsent,
+        photo_url: photoUrl,
       })
       .select('*')
       .single(),
@@ -369,6 +373,12 @@ export async function getProfile(userId: string): Promise<ProfileStats | null> {
     phone: (p?.phone as string | null) ?? null,
     role: (p?.role as Role) ?? 'host',
     businessVerified: Boolean(p?.business_verified),
+    brandName: (p?.brand_name as string | null) ?? null,
+    productSummary: (p?.product_summary as string | null) ?? null,
+    category: (p?.category as string | null) ?? null,
+    price: p?.price != null ? num(p.price) : null,
+    costRate: p?.cost_rate != null ? num(p.cost_rate) : null,
+    extraPerDay: p?.extra_per_day != null ? num(p.extra_per_day) : null,
     usedPopups: used.count ?? 0,
     reviews: 0, // 리뷰 기능은 아직 없어요
     lentCount: lent,
@@ -378,4 +388,38 @@ export async function getProfile(userId: string): Promise<ProfileStats | null> {
 export async function updateProfile(userId: string, patch: { name?: string; phone?: string | null; role?: Role }) {
   if (!supabase) throw new Error(NEED_SERVER)
   must(await supabase.from('profiles').update(patch).eq('id', userId))
+}
+
+/** 내 상품 정보 저장 (브랜드·판매 상품·업종·객단가·원가율·기타비용) */
+export async function updateProduct(
+  userId: string,
+  p: { brandName: string; summary: string; category: string; price: number; costRate: number; extraPerDay: number },
+) {
+  if (!supabase) return // 서버 연결 전에는 이 기기에만 저장돼요
+  must(
+    await supabase
+      .from('profiles')
+      .update({
+        brand_name: p.brandName || null,
+        product_summary: p.summary || null,
+        category: p.category,
+        price: p.price,
+        cost_rate: p.costRate,
+        extra_per_day: p.extraPerDay,
+      })
+      .eq('id', userId),
+  )
+}
+
+// ── 좌판 사진 ─────────────────────────────────────────
+
+/** 좌판 사진을 Storage('stall-photos/내아이디/...')에 올리고 공개 주소를 돌려줘요 */
+export async function uploadStallPhoto(userId: string, file: File): Promise<string> {
+  if (!supabase) throw new Error(NEED_SERVER)
+  if (!file.type.startsWith('image/')) throw new Error('사진 파일만 올릴 수 있어요')
+  if (file.size > 8 * 1024 * 1024) throw new Error('사진은 8MB 이하로 올려 주세요')
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')
+  const path = `${userId}/${Date.now()}.${ext}`
+  must(await supabase.storage.from('stall-photos').upload(path, file, { contentType: file.type, upsert: false }))
+  return supabase.storage.from('stall-photos').getPublicUrl(path).data.publicUrl
 }

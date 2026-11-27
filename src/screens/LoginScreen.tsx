@@ -5,14 +5,20 @@ import { inputClass, primaryButton } from '../lib/styles'
 import { isSupabaseReady } from '../lib/supabase'
 import type { Session } from '../types'
 
-// 로그인 · 회원가입 · 비밀번호 찾기
+// 회원가입(앱을 처음 켜면 이 화면부터) · 로그인 · 비밀번호 찾기
 // 회원 정보는 Supabase Auth 에 저장돼요. 비밀번호는 Supabase 가 암호화해서 보관하고, 앱은 볼 수 없어요.
 // 게스트로 둘러보기는 서버 없이도 돼요.
 
 type Mode = 'login' | 'signup' | 'reset'
 
-export function LoginScreen({ onGuest }: { onGuest: (s: Session) => void }) {
-  const [mode, setMode] = useState<Mode>('login')
+export function LoginScreen({
+  onGuest,
+  onSignedUp,
+}: {
+  onGuest: (s: Session) => void
+  onSignedUp: (name: string) => void // 가입하고 바로 로그인되면 → 내 상품 정보 입력 화면으로
+}) {
+  const [mode, setMode] = useState<Mode>('signup')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -49,7 +55,8 @@ export function LoginScreen({ onGuest }: { onGuest: (s: Session) => void }) {
         // 로그인되면 App 이 바로 다음 화면으로 넘겨요
       } else if (mode === 'signup') {
         const loggedIn = await signUp(email.trim(), password, name.trim())
-        if (!loggedIn) {
+        if (loggedIn) onSignedUp(name.trim())
+        else {
           setNotice('가입 확인 메일을 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요.')
           switchMode('login')
           setNotice('가입 확인 메일을 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요.')
@@ -117,7 +124,7 @@ export function LoginScreen({ onGuest }: { onGuest: (s: Session) => void }) {
               <span>
                 <b>[필수] 개인정보 수집·이용 동의</b>
                 <br />
-                이름, 이메일, (선택) 전화번호를 회원 관리와 예약 확인에만 써요. 탈퇴를 요청하면 지워요.
+                이름, 이메일, 내 상품 정보(브랜드·판매 상품·가격), (선택) 전화번호를 회원 관리·좌판 추천·예약 확인에만 써요. 탈퇴를 요청하면 지워요.
               </span>
             </label>
           </>
@@ -131,7 +138,11 @@ export function LoginScreen({ onGuest }: { onGuest: (s: Session) => void }) {
       </form>
 
       <div className="mt-5 flex justify-center gap-4 text-[13px] text-sub">
-        {mode === 'login' ? (
+        {mode === 'signup' ? (
+          <button type="button" onClick={() => switchMode('login')}>
+            이미 계정이 있어요 · <b className="text-ink">로그인</b>
+          </button>
+        ) : mode === 'login' ? (
           <>
             <button type="button" onClick={() => switchMode('signup')}>
               회원가입

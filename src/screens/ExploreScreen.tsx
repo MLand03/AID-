@@ -1,13 +1,9 @@
 import { useState } from 'react'
 import { CalendarIcon, ChevronDownIcon, SearchIcon } from '../components/Icons'
 import { StallCard } from '../components/StallCard'
-import type { CSSProperties } from 'react'
 import {
   CATEGORIES,
-  GRADE_TEXT_COLOR,
-  GRADE_LABEL,
   periodDays,
-  type Grade,
   type ProfitEstimate,
   type ProfitSettings,
 } from '../lib/profit'
@@ -15,8 +11,6 @@ import { formatMD, parseDate, unitLabel } from '../lib/rules'
 import type { PriceUnit, Region, Stall } from '../types'
 
 const REGIONS: Region[] = ['부울경 전체', '부산 전체', '울산 전체', '경남 전체']
-type GradeTab = 'all' | Grade
-const GRADE_TABS: GradeTab[] = ['all', 'A', 'B', 'C', 'D']
 // 아직 동작하지 않는 필터 (디자인 자리만)
 const FILTER_CHIPS = ['크기', '가격', '전기·수도']
 
@@ -53,7 +47,6 @@ export function ExploreScreen({
   onOpenStall: (s: Stall) => void
 }) {
   const [query, setQuery] = useState('')
-  const [tab, setTab] = useState<GradeTab>('all')
   const [regionOpen, setRegionOpen] = useState(false)
   const days = periodDays(settings.start, settings.end).length
   const dateRange = `${formatMD(parseDate(settings.start))} ~ ${formatMD(parseDate(settings.end))}`
@@ -67,13 +60,8 @@ export function ExploreScreen({
   })
   const gradeOf = (s: Stall) => insights[s.id]?.estimate?.grade
   const roiOf = (s: Stall) => insights[s.id]?.estimate?.roi ?? -Infinity
-  const counts = { all: inRegion.length, A: 0, B: 0, C: 0, D: 0 } as Record<GradeTab, number>
-  for (const s of inRegion) {
-    const g = gradeOf(s)
-    if (g) counts[g]++
-  }
-  // 등급이 있는 좌판을 수익률 높은 순으로 먼저, 데이터가 없는 좌판은 뒤에
-  const visible = inRegion.filter((s) => tab === 'all' || gradeOf(s) === tab).sort((a, b) => roiOf(b) - roiOf(a))
+  // 강력 추천 → 추천 → 조건부 추천 → 대안 제시 순 (같은 등급 안에서는 수익률 높은 순), 데이터 없는 좌판은 맨 뒤
+  const visible = [...inRegion].sort((a, b) => roiOf(b) - roiOf(a))
   const graded = inRegion.filter((s) => gradeOf(s)).length
 
   return (
@@ -143,7 +131,7 @@ export function ExploreScreen({
             onClick={onOpenSettings}
             className="h-[38px] shrink-0 rounded-full border-2 border-brand bg-brand-soft px-4 text-[14px] font-bold text-brand"
           >
-            내 조건 · {CATEGORIES[settings.category].label} {settings.price.toLocaleString()}원
+            내 상품 · {CATEGORIES[settings.category].label} {settings.price.toLocaleString()}원
           </button>
           {FILTER_CHIPS.map((c) => (
             <button
@@ -156,36 +144,13 @@ export function ExploreScreen({
           ))}
         </div>
 
-        {/* 추천 등급 탭: 배경은 원래대로(회색 바탕, 누르면 흰색), 글자색만 강력 추천(진한 녹색) → 대안 제시(연한 녹색)로 연해져요 */}
-        <div className="mt-4 flex gap-1 rounded-[14px] bg-field p-1" role="tablist" aria-label="추천 등급">
-          {GRADE_TABS.map((t) => {
-            const selected = tab === t
-            const style: CSSProperties | undefined = t === 'all' ? undefined : { color: GRADE_TEXT_COLOR[t] }
-            return (
-              <button
-                key={t}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => setTab(t)}
-                className={`flex h-[48px] min-w-0 flex-col items-center justify-center rounded-[11px] px-0.5 leading-tight font-bold ${
-                  t === 'all' ? 'flex-[0.8]' : 'flex-1'
-                } ${selected ? 'bg-white shadow-sm' : ''} ${t === 'all' ? (selected ? 'text-ink' : 'text-sub') : ''}`}
-                style={style}
-              >
-                <span className="text-[12.5px] tracking-tight break-keep">{t === 'all' ? '전체' : GRADE_LABEL[t]}</span>
-                <span className="text-[11.5px] font-medium opacity-80">{counts[t]}</span>
-              </button>
-            )
-          })}
-        </div>
       </header>
 
       {/* 목록 */}
       <main className="min-h-0 flex-1 overflow-y-auto bg-canvas px-4 pt-6 pb-4">
         <div className="mb-3.5 flex items-center justify-between px-0.5">
           <p className="text-[14px] text-sub">
-            <b className="text-ink">{visible.length}개</b> 좌판 · 수익 높은 순
+            <b className="text-ink">{visible.length}개</b> 좌판 · 추천 순
           </p>
           <button
             type="button"
@@ -197,7 +162,7 @@ export function ExploreScreen({
           </button>
         </div>
 
-        {tab === 'all' && graded < inRegion.length && (
+        {graded < inRegion.length && (
           <p className="mb-3 rounded-[12px] bg-field px-3.5 py-2.5 text-[12.5px] leading-relaxed text-body">
             추천 등급은 <b>유동인구 데이터가 있는 부산진구(부전·서면시장)</b> 좌판만 매겨요. 다른 지역은 데이터를 준비하고 있어요.
           </p>
@@ -210,10 +175,10 @@ export function ExploreScreen({
         {visible.length === 0 ? (
           <div className="rounded-[18px] border border-line bg-white px-5 py-10 text-center">
             <p className="text-[15px] font-bold text-ink">
-              {tab === 'all' ? '아직 등록된 좌판이 없어요' : `'${GRADE_LABEL[tab]}' 좌판이 없어요`}
+              아직 등록된 좌판이 없어요
             </p>
             <p className="mt-1.5 text-[13px] text-sub">
-              {tab === 'all' ? '상인분들이 빈 좌판을 올리면 여기에 보여요.' : '내 조건(기간·객단가·원가율)을 바꾸면 추천 등급이 달라져요.'}
+              상인분들이 빈 좌판을 올리면 여기에 보여요.
             </p>
           </div>
         ) : (

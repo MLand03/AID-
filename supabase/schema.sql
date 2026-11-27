@@ -18,6 +18,13 @@ create table public.profiles (
   phone text,
   role text not null default 'host' check (role in ('host', 'merchant')), -- 팝업 호스트 / 시장 상인
   business_verified boolean not null default false, -- 사업자 인증 (운영자만 바꿔요)
+  -- 내 상품 정보 (회원가입 직후 입력, MY 에서 수정) → 수익 계산과 예약 요청에 써요
+  brand_name text check (brand_name is null or length(brand_name) <= 60),
+  product_summary text check (product_summary is null or length(product_summary) <= 120),
+  category text check (category is null or category in ('food', 'drink', 'goods', 'fashion')),
+  price int check (price is null or price > 0),
+  cost_rate numeric(4, 2) check (cost_rate is null or (cost_rate >= 0 and cost_rate < 1)),
+  extra_per_day int check (extra_per_day is null or extra_per_day >= 0),
   created_at timestamptz not null default now()
 );
 
@@ -29,7 +36,7 @@ create policy "본인 프로필 고치기" on public.profiles for update to auth
 -- 본인이 고칠 수 있는 칸은 이름·전화번호·역할뿐이에요 (사업자 인증은 직접 못 바꿔요)
 revoke update on public.profiles from authenticated, anon;
 grant select on public.profiles to authenticated;
-grant update (name, phone, role) on public.profiles to authenticated;
+grant update (name, phone, role, brand_name, product_summary, category, price, cost_rate, extra_per_day) on public.profiles to authenticated;
 
 -- 회원가입하면 프로필을 자동으로 만들어요 (가입할 때 넣은 이름을 옮겨요)
 create or replace function public.handle_new_user()
@@ -68,6 +75,7 @@ create table public.stalls (
   electricity boolean not null default false,
   water boolean not null default false,
   thumb_color text not null default '#0F6E8C',
+  photo_url text, -- 상인이 찍어 올린 좌판 사진 (Storage 'stall-photos')
   lng double precision not null,
   lat double precision not null,
   owner_consent boolean not null default false, -- 점포 소유자 동의 확인 (전대 방지). 동의해야 목록에 보여요
@@ -95,9 +103,9 @@ grant select on public.stalls to anon, authenticated;
 grant delete on public.stalls to authenticated;
 grant insert (owner_id, kind, market, district, region, province, spot, size_pyeong, description,
   available_from, available_to, min_days, price_day, price_week, electricity, water, thumb_color,
-  lng, lat, owner_consent) on public.stalls to authenticated;
+  lng, lat, owner_consent, photo_url) on public.stalls to authenticated;
 grant update (kind, spot, size_pyeong, description, available_from, available_to, min_days,
-  price_day, price_week, electricity, water, thumb_color, vacation_on, prep_done) on public.stalls to authenticated;
+  price_day, price_week, electricity, water, thumb_color, vacation_on, prep_done, photo_url) on public.stalls to authenticated;
 
 -- 지도용 구역별 요약 (탐색 목록과 같은 기준: 공개 좌판 중 공실, 또는 휴가 대여 모드를 켠 좌판)
 create view public.region_summary with (security_invoker = true) as
@@ -244,3 +252,17 @@ create policy "내 찜 보기" on public.likes for select to authenticated using
 create policy "내 찜 추가" on public.likes for insert to authenticated with check (user_id = auth.uid());
 create policy "내 찜 지우기" on public.likes for delete to authenticated using (user_id = auth.uid());
 grant select, insert, delete on public.likes to authenticated;
+
+-- ─────────────────────────────────────────────
+-- 5. 좌판 사진 저장소 (누구나 보기, 로그인한 사람은 자기 폴더에만 올리기)
+-- ─────────────────────────────────────────────
+insert into storage.buckets (id, name, public)
+values ('stall-photos', 'stall-photos', true)
+on conflict (id) do nothing;
+
+create policy "좌판 사진 누구나 보기" on storage.objects for select to anon, authenticated
+  using (bucket_id = 'stall-photos');
+create policy "내 폴더에 좌판 사진 올리기" on storage.objects for insert to authenticated
+  with check (bucket_id = 'stall-photos' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "내 좌판 사진 지우기" on storage.objects for delete to authenticated
+  using (bucket_id = 'stall-photos' and (storage.foldername(name))[1] = auth.uid()::text);

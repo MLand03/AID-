@@ -7,6 +7,7 @@ import { BottomSheet, Field, Segmented } from '../components/ui'
 import { InsightReportSheet } from '../components/InsightReportSheet'
 import { friendlyError, updateProfile } from '../lib/db'
 import { inputClass, primaryButton } from '../lib/styles'
+import { CATEGORIES, type ProfitSettings } from '../lib/profit'
 import type { ProfileStats, Role, Session } from '../types'
 
 // 프로필 수정: 이름·전화번호는 본인만 보고 고칠 수 있어요 (DB의 RLS 규칙)
@@ -112,6 +113,8 @@ export function MyScreen({
   stallCount,
   onLogout,
   onProfileChanged,
+  product,
+  onEditProduct,
 }: {
   session: Session
   profile: ProfileStats | null
@@ -121,6 +124,8 @@ export function MyScreen({
   stallCount: number
   onLogout: () => void
   onProfileChanged: () => void
+  product: ProfitSettings // 내 상품 정보 (회원가입 때 입력)
+  onEditProduct: () => void
 }) {
   const [notice, showNotice] = useNotice()
   const [editing, setEditing] = useState(false)
@@ -188,6 +193,35 @@ export function MyScreen({
       </header>
 
       <main className="min-h-0 flex-1 overflow-y-auto bg-canvas px-4 pt-3 pb-6">
+        {/* 내 상품 정보: 회원가입 때 입력한 내용. 여기서 고치면 좌판 추천과 예약 요청에 바로 반영돼요 */}
+        <section className="mb-3 rounded-[18px] border border-line bg-white p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[15.5px] font-bold text-ink">내 상품 정보</h2>
+            <button
+              type="button"
+              onClick={onEditProduct}
+              className="h-[32px] rounded-[10px] border border-line-strong px-3 text-[13px] text-ink"
+            >
+              수정
+            </button>
+          </div>
+          {product.brandName ? (
+            <dl className="mt-2.5 grid grid-cols-[72px_1fr] gap-y-1.5 text-[13.5px]">
+              <dt className="text-sub">브랜드</dt>
+              <dd className="font-bold text-ink">{product.brandName}</dd>
+              <dt className="text-sub">판매 상품</dt>
+              <dd className="text-body">{product.summary || '-'}</dd>
+              <dt className="text-sub">업종·가격</dt>
+              <dd className="text-body">
+                {CATEGORIES[product.category].label} · {product.price.toLocaleString()}원 · 원가율 {Math.round(product.costRate * 100)}%
+              </dd>
+            </dl>
+          ) : (
+            <p className="mt-2 text-[13px] text-sub">
+              팔 상품과 가격을 입력하면 돈이 되는 좌판부터 추천해 드려요.
+            </p>
+          )}
+        </section>
         <div className="flex flex-col gap-3">
           <MenuGroup items={MENUS[role]} onPick={pick} />
           <MenuGroup items={COMMON} onPick={pick} />

@@ -42,8 +42,10 @@ export const CATEGORIES = {
 } as const
 export type Category = keyof typeof CATEGORIES
 
-/** 팝업 운영자가 정하는 조건 */
+/** 팝업 운영자의 '내 상품 정보' (회원가입 직후 입력, MY 에서 수정) + 계산할 기간 */
 export interface ProfitSettings {
+  brandName: string // 브랜드(팝업) 이름 → 예약 요청에 그대로 들어가요
+  summary: string // 무엇을 파나요 → 예약 요청에 그대로 들어가요
   category: Category
   price: number // 객단가 (손님 1명이 쓰는 돈)
   costRate: number // 원가율 0~1
@@ -54,6 +56,8 @@ export interface ProfitSettings {
 
 export function defaultSettings(today = new Date()): ProfitSettings {
   return {
+    brandName: '',
+    summary: '',
     category: 'food',
     price: 8000,
     costRate: 0.4,
@@ -267,4 +271,49 @@ export const GRADE_TEXT_COLOR: Record<Grade, string> = {
   B: '#1d6f37',
   C: '#348a4d',
   D: '#5a9f6c',
+}
+
+/** 좌판 제목 옆 추천 등급 글자색: 강력 추천(진한 빨강) → 대안 제시(연한 빨강) */
+export const GRADE_RED: Record<Grade, string> = {
+  A: '#b3121b',
+  B: '#d63a3a',
+  C: '#e46a6a',
+  D: '#ee9a9a',
+}
+
+// ── 입점자에게 주는 조언 (상세 정보 4번, 빨간 글씨) ──────────────
+// 규칙 기반이에요. 좌판 위치 이름·설명, 전기·수도, 요일별 유동인구, 예상 수익을 보고 골라요.
+const NEARBY_KEYWORDS: Record<Category, string[]> = {
+  food: ['분식', '먹자', '먹거리', '반찬', '회 골목', '야시장', '떡볶이'],
+  drink: ['커피', '음료', '카페', '주스'],
+  goods: ['굿즈', '기념품', '소품', '잡화', '액세서리'],
+  fashion: ['의류', '포목', '구제', '한복', '원단'],
+}
+
+export function adviceFor(
+  stall: Pick<Stall, 'spot' | 'description' | 'electricity' | 'water'>,
+  e: ProfitEstimate | null,
+  s: ProfitSettings,
+): string[] {
+  const out: string[] = []
+  const text = `${stall.spot} ${stall.description}`
+  const label = CATEGORIES[s.category].label
+  if (NEARBY_KEYWORDS[s.category].some((k) => text.includes(k)))
+    out.push(`근처에 같은 업종(${label}) 가게가 있어요. 메뉴·가격 차별화로 보완이 필요해요.`)
+  if ((s.category === 'food' || s.category === 'drink') && !stall.electricity)
+    out.push('전기가 없어요. 조리·냉장 장비 없이 팔 수 있는 상품으로 준비해 주세요.')
+  if (s.category === 'food' && !stall.water) out.push('수도가 없어요. 손 씻기·세척 등 위생 준비가 필요해요.')
+  if (e) {
+    const weekend = e.days.filter((d) => d.weekday === 0 || d.weekday === 6)
+    const weekday = e.days.filter((d) => d.weekday !== 0 && d.weekday !== 6)
+    const avg = (arr: DayEstimate[]) => arr.reduce((a, d) => a + d.passersby, 0) / (arr.length || 1)
+    if (weekend.length && weekday.length) {
+      const ratio = avg(weekend) / avg(weekday)
+      if (ratio >= 1.15) out.push(`주말 유동인구가 평일보다 ${Math.round((ratio - 1) * 100)}% 많아요. 주말 위주로 운영해 보세요.`)
+      else if (ratio <= 0.87) out.push(`평일 유동인구가 주말보다 ${Math.round((1 / ratio - 1) * 100)}% 많아요. 평일 위주로 운영해 보세요.`)
+    }
+    if (e.grade === 'D') out.push(`예상 손실이에요. 하루 ${e.breakEvenBuyers}명 이상 팔아야 본전이라, 기간을 줄이거나 객단가를 올려 보세요.`)
+    else if (e.grade === 'C') out.push(`본전 근처예요. 하루 ${e.breakEvenBuyers}명 이상 팔아야 남아요.`)
+  }
+  return out.slice(0, 3)
 }

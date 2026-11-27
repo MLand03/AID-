@@ -16,9 +16,18 @@ import {
   onAuthChange,
   setLike,
   signOut,
+  updateProduct,
   updateProfile,
 } from './lib/db'
-import { averagePassersby, estimateProfit, loadCrowd, type CrowdData, type ProfitSettings } from './lib/profit'
+import {
+  averagePassersby,
+  CATEGORIES,
+  estimateProfit,
+  loadCrowd,
+  type Category,
+  type CrowdData,
+  type ProfitSettings,
+} from './lib/profit'
 import { loadProfitSettings, saveProfitSettings } from './lib/profitSettings'
 import { loadRole, loadSession, saveRole, saveSession } from './lib/session'
 import { isSupabaseReady, openedFromRecoveryLink } from './lib/supabase'
@@ -29,6 +38,7 @@ import { LoginScreen } from './screens/LoginScreen'
 import { MapScreen } from './screens/MapScreen'
 import { MyScreen } from './screens/MyScreen'
 import { MyStallScreen } from './screens/MyStallScreen'
+import { OnboardingScreen } from './screens/OnboardingScreen'
 import { SplashScreen } from './screens/SplashScreen'
 import type {
   Booking,
@@ -69,10 +79,12 @@ export default function App() {
   const [opened, setOpened] = useState<Stall | null>(null) // 예약 요청 시트를 연 좌판
   const [recovering, setRecovering] = useState(openedFromRecoveryLink) // 비밀번호 재설정 링크로 들어옴
 
-  // 수익 예측: 유동인구 데이터 + 팝업 운영자의 '내 조건' → 좌판마다 예상 순이익과 A~D 등급
+  // 수익 예측: 유동인구 데이터 + 팝업 운영자의 '내 상품 정보' → 좌판마다 예상 순수익과 추천 등급
   const [crowd, setCrowd] = useState<CrowdData | null>(null)
   const [profitSettings, setProfitSettings] = useState<ProfitSettings>(loadProfitSettings)
   const [editingSettings, setEditingSettings] = useState(false)
+  // 회원가입 직후: 내 상품 정보 입력 화면 (값은 가입할 때 넣은 이름)
+  const [onboarding, setOnboarding] = useState<string | null>(null)
   useEffect(() => {
     loadCrowd().then(setCrowd)
   }, [])
@@ -85,7 +97,9 @@ export default function App() {
   }, [stalls, profitSettings, crowd])
   const crowdRange = crowd ? `${crowd.range.from} ~ ${crowd.range.to}` : ''
 
-  function saveSettings(s: ProfitSettings) {
+  /** 내 상품 정보 저장: 이 기기 + (회원이면) 서버 프로필. 저장하면 모든 좌판 추천 등급이 다시 계산돼요 */
+  async function saveSettings(s: ProfitSettings) {
+    if (userId) await updateProduct(userId, s).catch((e) => Promise.reject(new Error(friendlyError(e))))
     saveProfitSettings(s)
     setProfitSettings(s)
     setEditingSettings(false)
@@ -119,6 +133,22 @@ export default function App() {
       setMyStall(stall)
       setProfile(prof)
       if (prof?.role) setRole(prof.role)
+      // 서버에 저장된 내 상품 정보가 있으면 그걸로 맞춰요 (기간은 이 기기 값 유지)
+      if (prof && (prof.brandName || prof.price)) {
+        setProfitSettings((prev) => {
+          const next: ProfitSettings = {
+            ...prev,
+            brandName: prof.brandName ?? prev.brandName,
+            summary: prof.productSummary ?? prev.summary,
+            category: prof.category && prof.category in CATEGORIES ? (prof.category as Category) : prev.category,
+            price: prof.price ?? prev.price,
+            costRate: prof.costRate ?? prev.costRate,
+            extraPerDay: prof.extraPerDay ?? prev.extraPerDay,
+          }
+          saveProfitSettings(next)
+          return next
+        })
+      }
       setRequests(stall ? await listRequests(stall.id) : [])
     } catch (e) {
       showNotice(friendlyError(e))
@@ -221,7 +251,19 @@ export default function App() {
     <div className="mx-auto flex h-full max-w-[480px] flex-col bg-white">
       {splash && <SplashScreen onDone={hideSplash} />}
       {!ready ? null : !session ? (
-        <LoginScreen onGuest={enterAsGuest} />
+        <LoginScreen onGuest={enterAsGuest} onSignedUp={(name) => setOnboarding(name)} />
+      ) : onboarding !== null ? (
+        <OnboardingScreen
+          name={onboarding}
+          value={profitSettings}
+          onSave={async (s) => {
+            await saveSettings(s)
+            setOnboarding(null)
+            setTab('explore')
+            showNotice('내 상품 기준으로 좌판을 추천 순서대로 정렬했어요')
+          }}
+          onSkip={() => setOnboarding(null)}
+        />
       ) : (
         <>
           {tab === 'explore' && (
@@ -266,6 +308,8 @@ export default function App() {
               stallCount={myStall ? 1 : 0}
               onLogout={logout}
               onProfileChanged={loadMine}
+              product={profitSettings}
+              onEditProduct={() => setEditingSettings(true)}
             />
           )}
           <BottomNav tab={tab} onChange={changeTab} />

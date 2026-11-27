@@ -32,6 +32,8 @@ export function StallRegisterSheet({
   const [electricity, setElectricity] = useState(true)
   const [water, setWater] = useState(false)
   const [consent, setConsent] = useState(false)
+  const [photo, setPhoto] = useState<File | null>(null)
+  const [preview, setPreview] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -61,6 +63,7 @@ export function StallRegisterSheet({
         electricity,
         water,
         ownerConsent: consent,
+        photo,
       })
       onDone(s)
     } catch (e) {
@@ -99,6 +102,30 @@ export function StallRegisterSheet({
               { id: 'vacant', label: '비어 있는 자리 (공실)' },
             ]}
           />
+        </div>
+
+        <div>
+          <span className="text-[13px] font-bold text-body">좌판 사진</span>
+          <label className="mt-1.5 flex h-[150px] cursor-pointer items-center justify-center overflow-hidden rounded-[14px] border-2 border-dashed border-line-strong bg-field text-[14px] text-sub">
+            {preview ? (
+              <img src={preview} alt="올릴 좌판 사진 미리보기" className="h-full w-full object-cover" />
+            ) : (
+              <span>빈 좌판을 찍어서 올려 주세요 (선택)</span>
+            )}
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              onChange={(e) => {
+                const f = e.target.files?.[0] ?? null
+                setPhoto(f)
+                if (preview) URL.revokeObjectURL(preview)
+                setPreview(f ? URL.createObjectURL(f) : '')
+              }}
+            />
+          </label>
+          <p className="mt-1 text-[12px] text-sub">사진이 있으면 예약이 잘 들어와요. 8MB 이하 사진만 올릴 수 있어요.</p>
         </div>
 
         <Field label="좌판 위치" hint="골목 이름과 번호를 띄어 써 주세요">

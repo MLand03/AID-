@@ -1,10 +1,12 @@
-import { formatPeople, GRADE_COLOR, GRADE_INK, GRADE_LABEL, type ProfitEstimate } from '../lib/profit'
+import { stallPhoto } from '../lib/photos'
+import { formatPeople, GRADE_LABEL, GRADE_RED, type ProfitEstimate } from '../lib/profit'
 import { formatPrice, unitLabel } from '../lib/rules'
 import type { PriceUnit, Stall } from '../types'
 import { HeartIcon } from './Icons'
 
-// 탐색 목록의 좌판 카드: 한눈에 보이게 [추천 등급 · 시장 이름 · 구 · 유동인구 · 가격]만 보여 줘요.
-// 자세한 정보(골목·번호, 설명, 기간, 전기·수도, 수익 계산)는 카드를 누르면 나오는 상세 시트에 있어요.
+// 탐색 목록의 좌판 카드
+// [좌판 사진] [시장 이름 + 추천 등급(빨강, 강력 추천일수록 진하게) / 구 / 유동인구 / 가격]
+// 자세한 정보와 예상 순수익은 카드를 누르면 나오는 상세 시트에 있어요.
 export function StallCard({
   stall,
   unit,
@@ -35,23 +37,23 @@ export function StallCard({
         if (e.key === 'Enter') onOpen()
       }}
     >
-      <div
-        className="flex size-[92px] shrink-0 flex-col items-center justify-center rounded-[14px] px-1.5 text-center"
-        style={{ background: grade ? GRADE_COLOR[grade] : '#e7e4de', color: grade ? GRADE_INK[grade] : '#8a867e' }}
-      >
-        {grade ? (
-          <span className="text-[19px] leading-[1.2] font-black break-keep">{GRADE_LABEL[grade]}</span>
-        ) : (
-          <>
-            <span className="text-[26px] leading-none font-black">–</span>
-            <span className="mt-1 text-[11.5px] font-bold">데이터 준비 중</span>
-          </>
-        )}
-      </div>
+      <img
+        src={stallPhoto(stall)}
+        alt={`${stall.market} ${stall.spot} 좌판 사진`}
+        loading="lazy"
+        className="size-[92px] shrink-0 rounded-[14px] bg-field object-cover"
+      />
 
       <div className="flex min-w-0 flex-1 flex-col py-1 pr-1">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="text-[17px] leading-tight font-bold text-ink">{stall.market}</h3>
+          <h3 className="flex min-w-0 flex-wrap items-baseline gap-x-2 leading-tight">
+            <span className="text-[17px] font-bold text-ink">{stall.market}</span>
+            {grade && (
+              <span className="text-[13.5px] font-extrabold" style={{ color: GRADE_RED[grade] }}>
+                {GRADE_LABEL[grade]}
+              </span>
+            )}
+          </h3>
           <button
             type="button"
             onClick={(e) => {
@@ -60,7 +62,7 @@ export function StallCard({
             }}
             aria-label={liked ? '찜 해제' : '찜하기'}
             aria-pressed={liked}
-            className={liked ? 'text-brand' : 'text-faint'}
+            className={`shrink-0 ${liked ? 'text-brand' : 'text-faint'}`}
           >
             <HeartIcon size={22} fill={liked ? 'currentColor' : 'none'} />
           </button>

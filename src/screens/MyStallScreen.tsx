@@ -3,6 +3,7 @@ import { EmptyCard, ScreenHeader } from '../components/ui'
 import { useNotice } from '../lib/useNotice'
 import { formatMDW, formatMD, formatPrice, formatUnits, MAX_USE_DAYS, parseDate, countUseDays } from '../lib/rules'
 import { StallRegisterSheet } from '../components/StallRegisterSheet'
+import { stallPhoto } from '../lib/photos'
 import { decideRequest, friendlyError, updateMyStall } from '../lib/db'
 import type { MyStall, RentalRequest, Session } from '../types'
 
@@ -192,7 +193,7 @@ export function MyStallScreen({
       <main className="min-h-0 flex-1 overflow-y-auto bg-canvas px-4 pt-4 pb-6">
         <section className="rounded-[20px] border border-line bg-white p-4">
           <div className="flex gap-3.5">
-            <div className="size-[64px] shrink-0 rounded-[14px]" style={{ background: stall.thumbColor }} />
+            <img src={stallPhoto(stall)} alt={`${stall.market} 내 좌판 사진`} className="size-[64px] shrink-0 rounded-[14px] bg-field object-cover" />
             <div className="min-w-0">
               <h2 className="text-[17px] font-bold text-ink">
                 {stall.market} {stall.spotCode}
