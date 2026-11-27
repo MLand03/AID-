@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { EmptyCard, ScreenHeader, Segmented } from '../components/ui'
 import { useNotice } from '../lib/useNotice'
+import { InsightReportSheet } from '../components/InsightReportSheet'
 import { cancelBooking, friendlyError } from '../lib/db'
 import { SOON } from '../lib/rules'
 import { daysBetween, formatMD, formatMDW, formatPrice, formatUnits, parseDate, startOfToday, unitLabel } from '../lib/rules'
@@ -81,11 +82,13 @@ function BookingCard({
   phase,
   onSoon,
   onChanged,
+  onReport,
 }: {
   b: Booking
   phase: Phase
   onSoon: (t: string) => void
   onChanged: () => void
+  onReport: () => void
 }) {
   const ended = b.status === 'rejected' || b.status === 'cancelled'
   const today = startOfToday()
@@ -155,6 +158,14 @@ function BookingCard({
           >
             요청 취소
           </button>
+        ) : phase === 'past' ? (
+          <button
+            type="button"
+            onClick={onReport}
+            className="h-[46px] flex-1 rounded-[12px] border border-brand bg-brand-soft text-[15px] font-bold text-brand"
+          >
+            장사 리포트
+          </button>
         ) : (
           <button
             type="button"
@@ -187,6 +198,7 @@ export function BookingScreen({
 }) {
   const [tab, setTab] = useState<Phase>('upcoming')
   const [notice, showNotice] = useNotice()
+  const [report, setReport] = useState(false)
   const today = startOfToday()
   const grouped: Record<Phase, Booking[]> = { upcoming: [], ongoing: [], past: [] }
   for (const b of bookings) grouped[phaseOf(b, today)].push(b)
@@ -218,17 +230,24 @@ export function BookingScreen({
           <EmptyCard
             title={loggedIn ? empty[tab] : '로그인하면 내 예약이 보여요'}
             body={loggedIn ? '탐색에서 좌판 카드를 눌러 날짜를 예약해 보세요.' : 'MY 탭에서 로그인하거나 회원가입해 주세요.'}
-          />
+          >
+            {tab === 'past' && (
+              <button type="button" onClick={() => setReport(true)} className="mt-4 text-[14px] font-bold text-brand underline underline-offset-4">
+                장사 리포트 예시 보기
+              </button>
+            )}
+          </EmptyCard>
         ) : (
           <ul className="flex flex-col gap-3">
             {list.map((b) => (
               <li key={b.id}>
-                <BookingCard b={b} phase={tab} onSoon={showNotice} onChanged={onChanged} />
+                <BookingCard b={b} phase={tab} onSoon={showNotice} onChanged={onChanged} onReport={() => setReport(true)} />
               </li>
             ))}
           </ul>
         )}
       </main>
+      {report && <InsightReportSheet onClose={() => setReport(false)} />}
       {notice}
     </div>
   )

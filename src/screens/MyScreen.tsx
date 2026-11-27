@@ -4,6 +4,7 @@ import { SOON } from '../lib/rules'
 import { UserIcon } from '../components/Icons'
 import { useState } from 'react'
 import { BottomSheet, Field, Segmented } from '../components/ui'
+import { InsightReportSheet } from '../components/InsightReportSheet'
 import { friendlyError, updateProfile } from '../lib/db'
 import { inputClass, primaryButton } from '../lib/styles'
 import type { ProfileStats, Role, Session } from '../types'
@@ -66,8 +67,9 @@ function ProfileSheet({
 
 // MY 탭. 위쪽에서 팝업 호스트 / 시장 상인 역할을 바꾸면 숫자와 메뉴가 그 역할에 맞게 바뀌어요.
 
+const REPORT_MENU = '장사 분석 리포트'
 const MENUS: Record<Role, string[]> = {
-  host: ['결제수단 관리', '보증금·환불 내역', '계약서 보관함', '사업자 정보', '내가 쓴 리뷰'],
+  host: [REPORT_MENU, '결제수단 관리', '보증금·환불 내역', '계약서 보관함', '사업자 정보', '내가 쓴 리뷰'],
   merchant: ['정산 계좌 관리', '대여 수입 내역', '계약서 보관함', '상인회 인증', '받은 리뷰'],
 }
 const COMMON = ['알림 설정', '상인회·시장 제휴 문의', '고객센터', '약관 및 개인정보 처리방침']
@@ -142,7 +144,8 @@ export function MyScreen({
           { n: profile?.reviews ?? 0, label: '받은 리뷰' },
         ]
 
-  const pick = (t: string) => showNotice(`${t}: ${SOON}`)
+  const [reportOpen, setReportOpen] = useState(false)
+  const pick = (t: string) => (t === REPORT_MENU ? setReportOpen(true) : showNotice(`${t}: ${SOON}`))
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -208,6 +211,7 @@ export function MyScreen({
           }}
         />
       )}
+      {reportOpen && <InsightReportSheet onClose={() => setReportOpen(false)} />}
       {notice}
     </div>
   )
