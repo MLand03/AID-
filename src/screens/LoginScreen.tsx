@@ -82,7 +82,8 @@ export function LoginScreen({
     setBusy(true)
     try {
       await autoSignIn()
-      // 로그인되면 App 이 바로 다음 화면으로 넘겨요
+      // 시연용: 바로 시작해도 회원가입 직후처럼 '내 상품 정보' 입력 화면부터 보여 줘요
+      onSignedUp('')
     } catch (err) {
       setError(friendlyError(err))
     } finally {
