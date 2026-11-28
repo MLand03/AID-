@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Field } from '../components/ui'
 import { friendlyError, sendPasswordReset, signIn, signUp } from '../lib/db'
+import { autoSignIn } from '../lib/autoLogin'
 import { inputClass, primaryButton } from '../lib/styles'
 import { isSupabaseReady } from '../lib/supabase'
 import type { Session } from '../types'
@@ -42,6 +43,8 @@ export function LoginScreen({
       setError('아직 서버가 연결되지 않았어요. 지금은 게스트로 둘러보세요.')
       return
     }
+    // 아무것도 입력하지 않고 누르면 기본 계정으로 로그인
+    if (mode !== 'reset' && !name.trim() && !email.trim() && !password && !password2) return quickLogin()
     if (mode === 'signup') {
       if (!name.trim()) return setError('이름을 입력해 주세요')
       if (password.length < 6) return setError('비밀번호는 6자 이상이어야 해요')
@@ -65,6 +68,21 @@ export function LoginScreen({
         await sendPasswordReset(email.trim())
         setNotice('비밀번호를 다시 정하는 링크를 메일로 보냈어요.')
       }
+    } catch (err) {
+      setError(friendlyError(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function quickLogin() {
+    setError('')
+    setNotice('')
+    if (!isSupabaseReady) return setError('아직 서버가 연결되지 않았어요. 지금은 게스트로 둘러보세요.')
+    setBusy(true)
+    try {
+      await autoSignIn()
+      // 로그인되면 App 이 바로 다음 화면으로 넘겨요
     } catch (err) {
       setError(friendlyError(err))
     } finally {
@@ -160,6 +178,9 @@ export function LoginScreen({
       </div>
 
       <div className="mt-auto pt-10">
+        <button type="button" disabled={busy} onClick={quickLogin} className={`mb-2.5 ${primaryButton}`}>
+          바로 시작하기
+        </button>
         <button
           type="button"
           onClick={() => onGuest({ type: 'guest' })}

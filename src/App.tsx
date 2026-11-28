@@ -35,6 +35,7 @@ import { useNotice } from './lib/useNotice'
 import { BookingScreen } from './screens/BookingScreen'
 import { ExploreScreen, type StallInsight } from './screens/ExploreScreen'
 import { LoginScreen } from './screens/LoginScreen'
+import { autoSignIn } from './lib/autoLogin'
 import { MapScreen } from './screens/MapScreen'
 import { MyScreen } from './screens/MyScreen'
 import { MyStallScreen } from './screens/MyStallScreen'
@@ -156,10 +157,20 @@ export default function App() {
   // 처음 켤 때: Supabase 로그인 상태 확인 + 로그인/로그아웃을 따라가요
   useEffect(() => {
     if (!isSupabaseReady) return
-    currentSession().then((s) => {
+    ;(async () => {
+      let s = await currentSession()
+      // 로그인돼 있지 않으면 기본 계정으로 자동 로그인 (로그인 화면 없이 바로 시작)
+      if (!s) {
+        try {
+          await autoSignIn()
+          s = await currentSession()
+        } catch (e) {
+          console.warn('자동 로그인 실패', e)
+        }
+      }
       setSession(s ?? loadSession())
       setAuthChecked(true)
-    })
+    })()
     return onAuthChange((s, recovery) => {
       if (recovery) setRecovering(true)
       if (s) setSession(s)
